@@ -418,17 +418,17 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
               <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#27272a' : '#e5e5e5'} opacity={0.3} />
               <XAxis
                 dataKey="pnl"
-                stroke={isDark ? '#71717a' : '#737373'}
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '10px' }}
                 tickFormatter={formatAxisCurrency}
-                opacity={0.6}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
               <YAxis
-                stroke={isDark ? '#71717a' : '#737373'}
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '10px' }}
                 tickFormatter={(value) => `${(value * 100).toFixed(0)}%`}
                 width={45}
-                opacity={0.6}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
               <Tooltip content={<CustomTooltip />} />
               <ReferenceLine 

@@ -84,7 +84,13 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
 
   if (trades.length === 0) {
     return (
-      <Card className={isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}>
+      <Card
+  className={`rounded-2xl border shadow-sm ${
+    isDark
+      ? 'bg-zinc-900 border-zinc-800'
+      : 'bg-white border-neutral-200'
+  }`}
+>
         <CardHeader>
           <CardTitle className={isDark ? 'text-zinc-100' : 'text-neutral-900'}>
             Expectancy Trend Per Trade
@@ -100,23 +106,33 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
   }
 
   return (
-    <Card className={isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}>
+    <Card
+  className={`rounded-2xl border shadow-sm ${
+    isDark
+      ? 'bg-zinc-900 border-zinc-800'
+      : 'bg-white border-neutral-200'
+  }`}
+>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <CardTitle className={isDark ? 'text-zinc-100' : 'text-neutral-900'}>
+            <CardTitle
+  className={`text-lg font-semibold ${
+    isDark ? 'text-zinc-100' : 'text-neutral-900'
+  }`}
+>
               Expectancy Trend Per Trade
             </CardTitle>
-            <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-neutral-500'} mt-1`}>
+            <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-500'} mt-1`}>
               Average expected return per trade over time
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap items-center">
             <Button
               variant={timeFrame === 'weeks' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setTimeFrame('weeks')}
-              className="text-xs"
+              className="h-9 px-4 rounded-xl text-xs font-medium"
             >
               Weekly
             </Button>
@@ -140,8 +156,8 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
             >
               <defs>
                 <linearGradient id="expectancyGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={isDark ? '#64748b' : '#94a3b8'} stopOpacity={0.15}/>
-                  <stop offset="95%" stopColor={isDark ? '#64748b' : '#94a3b8'} stopOpacity={0}/>
+<stop offset="5%" stopColor={isDark ? '#22c55e' : '#16a34a'} stopOpacity={0.18}/>
+<stop offset="95%" stopColor={isDark ? '#22c55e' : '#16a34a'} stopOpacity={0}/>
                 </linearGradient>
               </defs>
               <CartesianGrid 
@@ -149,16 +165,17 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
                 stroke={isDark ? '#27272a' : '#e5e5e5'} 
                 vertical={false}
               />
-              <XAxis 
-                dataKey="period" 
-                stroke={isDark ? '#71717a' : '#737373'}
+              <XAxis
+                dataKey="period"
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '11px' }}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
-              <YAxis 
-                stroke={isDark ? '#71717a' : '#737373'}
+              <YAxis
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '10px' }}
                 tickFormatter={formatAxisCurrency}
-                opacity={0.6}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
               <Tooltip 
                 contentStyle={{
@@ -194,10 +211,10 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
               <Line 
                 type="monotoneX" 
                 dataKey="expectancy" 
-                stroke={isDark ? '#64748b' : '#94a3b8'}
-                strokeWidth={1.5}
-                dot={{ r: 3, fill: isDark ? '#64748b' : '#94a3b8' }}
-                activeDot={{ r: 5, fill: isDark ? '#64748b' : '#94a3b8' }}
+stroke={isDark ? '#22c55e' : '#16a34a'}
+strokeWidth={2.5}
+dot={{ r: 3, fill: isDark ? '#22c55e' : '#16a34a' }}
+activeDot={{ r: 6, fill: isDark ? '#22c55e' : '#16a34a' }}
               />
             </AreaChart>
           </ResponsiveContainer>

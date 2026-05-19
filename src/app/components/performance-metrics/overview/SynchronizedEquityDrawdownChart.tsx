@@ -435,18 +435,18 @@ export function SynchronizedEquityDrawdownChart({ trades, isDark, timeFrame, onS
                   {/* Reduced x-axis labels */}
                   <XAxis
                     dataKey="label"
-                    stroke={isDark ? '#71717a' : '#737373'}
+                    stroke={isDark ? '#a1a1aa' : '#737373'}
                     style={{ fontSize: '10px' }}
                     interval={xAxisInterval}
-                    opacity={0.6}
+                    tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
                   />
-                  
+
                   <YAxis
-                    stroke={isDark ? '#71717a' : '#737373'}
+                    stroke={isDark ? '#a1a1aa' : '#737373'}
                     style={{ fontSize: '10px' }}
                     tickFormatter={formatAxisCurrency}
                     width={70}
-                    opacity={0.6}
+                    tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
                   />
                   
                   <Tooltip content={<CustomTooltip />} />
@@ -551,18 +551,18 @@ export function SynchronizedEquityDrawdownChart({ trades, isDark, timeFrame, onS
                   {/* Reduced x-axis labels */}
                   <XAxis
                     dataKey="label"
-                    stroke={isDark ? '#71717a' : '#737373'}
+                    stroke={isDark ? '#a1a1aa' : '#737373'}
                     style={{ fontSize: '10px' }}
                     interval={xAxisInterval}
-                    opacity={0.6}
+                    tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
                   />
 
                   <YAxis
-                    stroke={isDark ? '#71717a' : '#737373'}
+                    stroke={isDark ? '#a1a1aa' : '#737373'}
                     style={{ fontSize: '10px' }}
                     tickFormatter={formatAxisCurrency}
                     width={70}
-                    opacity={0.6}
+                    tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
                   />
 
                   <Tooltip content={<CustomTooltip />} />

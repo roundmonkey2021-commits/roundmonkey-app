@@ -1,23 +1,16 @@
-import { useState } from "react";
-import { Link } from "react-router";
+import { useState, useEffect } from "react";
 import {
-  ArrowLeft,
-  DollarSign,
-  Target,
-  BookOpen,
-  ShieldAlert,
   Brain,
   Database,
-  Bell,
-  Palette,
   Plus,
   Trash2,
   AlertTriangle,
   Download,
   Upload,
-  Save,
   Edit2,
-  Layers
+  Layers,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -25,7 +18,8 @@ import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { Checkbox } from "./ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { useSettings, Strategy, PsychologyTag, TradingPhase, generatePhaseId } from "../hooks/useSettings";
+import { useSettings } from "../hooks/useSettings";
+import { useTradingPhases, TradingPhase, generatePhaseId } from "../hooks/useTradingPhases";
 import { useTheme } from "../hooks/useTheme";
 import { TradingPhasesForm } from "./settings/TradingPhasesForm";
 import { Card, CardContent } from "./ui/card";
@@ -53,46 +47,29 @@ const formatIndianNumber = (value: number): string => {
 
 type SettingsCategory =
   | 'trading-phases'
-  | 'trade-defaults'
-  | 'strategy-library'
-  | 'discipline-rules'
   | 'psychology-settings'
-  | 'data-backup'
-  | 'notifications'
-  | 'customization';
+  | 'data-backup';
 
 export function Settings() {
   const { theme } = useTheme();
-  const { settings, isLoading, updateCapitalRisk, updateTradeDefaults, updateDisciplineRules, updatePsychologyTags, updateDataBackup, addStrategy, deleteStrategy, addPsychologyTag, deletePsychologyTag, loadDefaultPsychologyTags, resetAllData, addTradingPhase, updateTradingPhase, deleteTradingPhase } = useSettings();
+  const { settings, updateDataBackup, resetAllData } = useSettings();
+  const { phases, isLoading: isPhasesLoading, loadPhases, addPhase, updatePhase, deletePhase, bulkAddPhases } = useTradingPhases();
   
   // Debug: Log settings to see what we have
   console.log('Settings in Settings component:', settings);
-  console.log('Emotional states:', settings.emotionalStates);
-  console.log('Energy levels:', settings.energyLevels);
-  console.log('Trading phases:', settings.tradingPhases);
-  console.log('Is Loading:', isLoading);
-  
+  console.log('Trading phases:', phases);
+  console.log('Phases Loading:', isPhasesLoading);
+
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>('trading-phases');
   const [saved, setSaved] = useState(false);
-  const [showStrategyForm, setShowStrategyForm] = useState(false);
   const [showPhaseForm, setShowPhaseForm] = useState(false);
   const [editingPhase, setEditingPhase] = useState<TradingPhase | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPhaseValidation, setShowPhaseValidation] = useState(false);
   const [phaseValidationResult, setPhaseValidationResult] = useState<CSVValidationResult | null>(null);
   const [pendingPhases, setPendingPhases] = useState<TradingPhase[]>([]);
-  
-  const [newStrategy, setNewStrategy] = useState<Omit<Strategy, 'id'>>({
-    name: '',
-    setupType: '',
-    entryRules: '',
-    stopLossLogic: '',
-    exitLogic: '',
-    marketCondition: '',
-    timeframe: '',
-    expectedRR: '',
-    riskGrade: 'Medium'
-  });
+  const [isImportingPhases, setIsImportingPhases] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
   const [newPsychTag, setNewPsychTag] = useState('');
   const [newPsychCategory, setNewPsychCategory] = useState<'emotional' | 'energy' | 'entry' | 'inTrade' | 'exit' | 'postExit'>('entry');
@@ -107,31 +84,14 @@ export function Settings() {
   const [exitTagInput, setExitTagInput] = useState('');
   const [postExitTagInput, setPostExitTagInput] = useState('');
 
+  // Load trading phases on mount
+  useEffect(() => {
+    loadPhases();
+  }, []);
+
   const showSaved = () => {
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
-  };
-
-  const handleAddStrategy = () => {
-    if (newStrategy.name && newStrategy.setupType) {
-      addStrategy({
-        ...newStrategy,
-        id: Date.now().toString()
-      });
-      setNewStrategy({
-        name: '',
-        setupType: '',
-        entryRules: '',
-        stopLossLogic: '',
-        exitLogic: '',
-        marketCondition: '',
-        timeframe: '',
-        expectedRR: '',
-        riskGrade: 'Medium'
-      });
-      setShowStrategyForm(false);
-      showSaved();
-    }
   };
 
   const handleAddPsychTag = () => {
@@ -190,7 +150,7 @@ export function Settings() {
       'End Date'
     ];
 
-    const rows = settings.tradingPhases.map((phase) => [
+    const rows = phases.map((phase) => [
       phase.assetClass,
       phase.symbol,
       phase.instrument,
@@ -465,45 +425,58 @@ export function Settings() {
   };
 
   // Confirm phase import after validation
-  const confirmPhaseImport = () => {
-    pendingPhases.forEach(phase => {
-      const existingPhase = settings.tradingPhases.find(p => p.id === phase.id);
-      if (existingPhase) {
-        updateTradingPhase(phase.id, phase);
-      } else {
-        addTradingPhase(phase);
-      }
-    });
+  const confirmPhaseImport = async () => {
+    if (pendingPhases.length === 0 || isImportingPhases) return;
 
-    setShowPhaseValidation(false);
-    setPendingPhases([]);
-    alert(`Successfully imported ${pendingPhases.length} trading phase(s)`);
+    setIsImportingPhases(true);
+    try {
+      const importedCount = await bulkAddPhases(pendingPhases);
+      alert(`✅ Successfully imported ${importedCount} trading phase(s)!`);
+      setShowPhaseValidation(false);
+      setPendingPhases([]);
+    } catch (error) {
+      console.error('Error importing phases:', error);
+      alert('❌ Failed to import phases. Please try again.');
+    } finally {
+      setIsImportingPhases(false);
+    }
   };
 
   const isDark = theme === 'dark';
 
+  const getIconColor = (categoryId: string) => {
+    switch (categoryId) {
+      case 'trading-phases':
+        return 'text-blue-500';
+      case 'psychology-settings':
+        return 'text-rose-500';
+      case 'data-backup':
+        return 'text-zinc-500';
+      default:
+        return 'text-zinc-500';
+    }
+  };
+
+  // NOTE: User Profile section temporarily hidden during paper-trading phase
+  // Backend infrastructure (user_profiles table, RLS, auth) remains intact
+  // User identity still renders in sidebar via AuthContext → user_profiles
   const categories = [
     { id: 'trading-phases', label: 'Trading Phases', icon: Layers },
-    { id: 'trade-defaults', label: 'Trade Defaults', icon: Target },
-    { id: 'strategy-library', label: 'Strategy Library', icon: BookOpen },
-    { id: 'discipline-rules', label: 'Discipline Rules', icon: ShieldAlert },
     { id: 'psychology-settings', label: 'Psychology Settings', icon: Brain },
     { id: 'data-backup', label: 'Data & Backup', icon: Database },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'customization', label: 'Customization', icon: Palette },
   ];
 
   return (
-    <div className={`min-h-screen ${isDark ? 'bg-zinc-900' : 'bg-neutral-50'}`}>
+    <div className={`min-h-screen ${isDark ? 'bg-black' : 'bg-neutral-50'}`}>
       {/* Header */}
-      <header className={`border-b ${isDark ? 'border-zinc-800 bg-zinc-900' : 'border-neutral-200 bg-white'}`}>
-        <div className="px-8 py-6">
-          <div className="flex items-center justify-between">
+      <div className="max-w-[1500px] mx-auto px-4 py-8">
+        <div className="mb-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className={`text-2xl font-semibold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
+              <h1 className={`text-4xl font-bold tracking-tight ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
                 Settings
               </h1>
-              <p className={`text-sm mt-1 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+              <p className={`mt-2 ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>
                 Configure your trading journal preferences
               </p>
             </div>
@@ -514,32 +487,46 @@ export function Settings() {
             </div>
           </div>
         </div>
-      </header>
 
       {/* Main Layout */}
-      <div className="px-8 py-6 flex gap-6">
+      <div className="flex gap-8">
         {/* Left Sidebar */}
-        <aside className="w-64 flex-shrink-0">
-          <nav className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg overflow-hidden sticky top-6`}>
+        <aside
+          className={`flex-shrink-0 transition-all duration-300 ${sidebarCollapsed ? 'w-16' : 'w-72'}`}
+          onMouseEnter={() => setSidebarCollapsed(false)}
+          onMouseLeave={() => setSidebarCollapsed(true)}
+        >
+          <nav className={`${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'} border rounded-2xl shadow-sm overflow-hidden sticky top-6 relative`}>
+            {/* Toggle Button */}
+            <button
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              className={`absolute top-4 ${sidebarCollapsed ? 'right-4' : 'right-4'} z-10 ${isDark ? 'text-zinc-500 hover:text-zinc-300' : 'text-neutral-400 hover:text-neutral-600'} transition-colors`}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {sidebarCollapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+            </button>
+
             {categories.map((category) => {
               const Icon = category.icon;
               const isActive = activeCategory === category.id;
+              const iconColor = getIconColor(category.id);
               return (
                 <button
                   key={category.id}
                   onClick={() => setActiveCategory(category.id as SettingsCategory)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors ${
+                  className={`w-full flex items-center gap-3 ${sidebarCollapsed ? 'px-4 py-4 justify-center' : 'px-6 py-4'} text-sm font-medium transition-all ${
                     isActive
                       ? isDark
-                        ? 'bg-zinc-700 text-zinc-100 border-l-2 border-zinc-400'
-                        : 'bg-neutral-100 text-neutral-900 border-l-2 border-neutral-900'
+                        ? 'bg-zinc-800/80 text-zinc-100'
+                        : 'bg-neutral-100 text-neutral-900'
                       : isDark
-                        ? 'text-zinc-400 hover:bg-zinc-700/50'
+                        ? 'text-zinc-400 hover:bg-zinc-800/40 hover:text-zinc-300'
                         : 'text-neutral-600 hover:bg-neutral-50'
                   }`}
+                  title={sidebarCollapsed ? category.label : ''}
                 >
-                  <Icon className="size-4" />
-                  {category.label}
+                  <Icon className={`${sidebarCollapsed ? 'size-5' : 'size-5'} flex-shrink-0 ${iconColor}`} />
+                  {!sidebarCollapsed && <span className="whitespace-nowrap">{category.label}</span>}
                 </button>
               );
             })}
@@ -547,30 +534,31 @@ export function Settings() {
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1">
+        <main className="flex-1 max-w-5xl">
           {/* Trading Phases */}
           {activeCategory === 'trading-phases' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6 space-y-6`}>
-              <div className="flex items-center justify-between pb-4 border-b border-zinc-700">
-                <div className="flex items-center gap-2">
-                  <Layers className={`size-5 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
-                  <h2 className={`text-base font-medium ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
+            <div className={`${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'} border rounded-2xl shadow-sm p-7 space-y-6`}>
+              <div className="flex items-center justify-between pb-6 border-b ${isDark ? 'border-zinc-800' : 'border-neutral-200'}">
+                <div className="flex items-center gap-3">
+                  <Layers className={`size-6 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
+                  <h2 className={`text-xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
                     Trading Phases
                   </h2>
                 </div>
                 {!showPhaseForm && (
-                  <div className="flex gap-2">
+                  <div className="flex gap-3">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={handleExportPhasesCSV}
-                      disabled={settings.tradingPhases.length === 0}
+                      disabled={phases.length === 0}
+                      className="rounded-xl"
                     >
                       <Download className="size-4 mr-2" />
                       Export CSV
                     </Button>
                     <label className="cursor-pointer">
-                      <div className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all h-8 px-3 border ${isDark ? 'bg-zinc-800/30 border-zinc-700 hover:bg-zinc-700/50 text-zinc-100' : 'bg-white border-neutral-300 hover:bg-neutral-100 text-neutral-900'}`}>
+                      <div className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all h-9 px-4 border ${isDark ? 'bg-zinc-900 border-zinc-700 hover:bg-zinc-800 text-zinc-100' : 'bg-white border-neutral-300 hover:bg-neutral-50 text-neutral-900'}`}>
                         <Upload className="size-4" />
                         Import CSV
                       </div>
@@ -581,10 +569,13 @@ export function Settings() {
                         className="hidden"
                       />
                     </label>
-                    <Button onClick={() => {
-                      setShowPhaseForm(true);
-                      setEditingPhase(null);
-                    }}>
+                    <Button
+                      onClick={() => {
+                        setShowPhaseForm(true);
+                        setEditingPhase(null);
+                      }}
+                      className={`rounded-xl ${isDark ? 'bg-zinc-100 text-black hover:bg-white' : 'bg-black text-white hover:bg-neutral-800'}`}
+                    >
                       <Plus className="size-4 mr-2" />
                       Add New Phase
                     </Button>
@@ -602,9 +593,9 @@ export function Settings() {
                   phase={editingPhase}
                   onSave={(phase) => {
                     if (editingPhase) {
-                      updateTradingPhase(editingPhase.id, phase);
+                      updatePhase(editingPhase.id, phase);
                     } else {
-                      addTradingPhase(phase);
+                      addPhase(phase);
                     }
                     setShowPhaseForm(false);
                     setEditingPhase(null);
@@ -618,15 +609,15 @@ export function Settings() {
               )}
 
               {/* Phases List */}
-              {isLoading ? (
+              {isPhasesLoading ? (
                 <div className={`text-center py-8 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Loading trading phases...
                 </div>
-              ) : settings.tradingPhases && settings.tradingPhases.length > 0 ? (
-                <div className="space-y-3">
-                  {settings.tradingPhases.map((phase) => (
-                    <Card key={phase.id} className={isDark ? 'bg-zinc-900 border-zinc-700' : ''}>
-                      <CardContent className="pt-4 pb-4">
+              ) : phases && phases.length > 0 ? (
+                <div className="space-y-4">
+                  {phases.map((phase) => (
+                    <Card key={phase.id} className={`rounded-2xl border shadow-sm ${isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-neutral-200'}`}>
+                      <CardContent className="p-6">
                         <div className="flex items-start justify-between">
                           <div className="flex-1 grid grid-cols-5 gap-4">
                             {/* Asset Class → Symbol → Instrument */}
@@ -710,8 +701,9 @@ export function Settings() {
                                 setEditingPhase(phase);
                                 setShowPhaseForm(true);
                               }}
+                              className="rounded-xl"
                             >
-                              <Edit2 className="size-3 mr-1" />
+                              <Edit2 className="size-3.5 mr-1.5" />
                               Edit
                             </Button>
                             <Button
@@ -719,11 +711,12 @@ export function Settings() {
                               size="sm"
                               onClick={() => {
                                 if (confirm('Are you sure you want to delete this phase?')) {
-                                  deleteTradingPhase(phase.id);
+                                  deletePhase(phase.id);
                                 }
                               }}
+                              className="rounded-xl"
                             >
-                              <Trash2 className="size-3 text-red-600" />
+                              <Trash2 className="size-3.5 text-red-600" />
                             </Button>
                           </div>
                         </div>
@@ -733,17 +726,17 @@ export function Settings() {
                 </div>
               ) : (
                 !showPhaseForm && (
-                  <div className={`${isDark ? 'bg-zinc-900/50 border-zinc-700' : 'bg-neutral-50 border-neutral-200'} border rounded-lg p-8 text-center`}>
-                    <Layers className={`size-12 mx-auto mb-3 ${isDark ? 'text-zinc-600' : 'text-neutral-300'}`} />
-                    <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                  <div className={`${isDark ? 'bg-zinc-900/30 border-zinc-800' : 'bg-neutral-50 border-neutral-200'} border rounded-2xl p-12 text-center`}>
+                    <Layers className={`size-16 mx-auto mb-4 ${isDark ? 'text-zinc-700' : 'text-neutral-300'}`} />
+                    <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-4`}>
                       No trading phases defined yet. Add your first phase to get started.
                     </p>
-                    <Button 
+                    <Button
                       onClick={() => {
                         setShowPhaseForm(true);
                         setEditingPhase(null);
                       }}
-                      className="mt-4"
+                      className={`rounded-xl ${isDark ? 'bg-zinc-100 text-black hover:bg-white' : 'bg-black text-white hover:bg-neutral-800'}`}
                     >
                       <Plus className="size-4 mr-2" />
                       Add First Phase
@@ -752,7 +745,7 @@ export function Settings() {
                 )
               )}
 
-              <div className={`${isDark ? 'bg-blue-900/20 border-blue-800' : 'bg-blue-50 border-blue-200'} border rounded-lg p-4 mt-6`}>
+              <div className={`${isDark ? 'bg-blue-900/10 border-blue-800/30' : 'bg-blue-50 border-blue-200'} border rounded-2xl p-5 mt-6`}>
                 <p className={`text-sm ${isDark ? 'text-blue-200' : 'text-blue-900'}`}>
                   <strong>Integration:</strong> Phases feed into the "Trading Phase" dropdown in your trade entry form, automatically populating allowed lot size and risk limits.
                 </p>
@@ -760,519 +753,31 @@ export function Settings() {
             </div>
           )}
 
-          {/* Trade Defaults */}
-          {activeCategory === 'trade-defaults' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6 space-y-6`}>
-              <div className="flex items-center gap-2 pb-4 border-b border-zinc-700">
-                <Target className={`size-5 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
-                <h2 className={`text-base font-medium ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
-                  Trade Defaults
-                </h2>
-              </div>
-              <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
-                These values will pre-fill new trade entries for faster data capture.
-              </p>
-
-              <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Default Instrument</Label>
-                  <Select 
-                    value={settings.defaultInstrument}
-                    onValueChange={(value) => {
-                      updateTradeDefaults({ defaultInstrument: value });
-                      showSaved();
-                    }}
-                  >
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NIFTY">NIFTY</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Default Quantity / Lot Size</Label>
-                  <Input
-                    type="number"
-                    value={settings.defaultQuantity}
-                    onChange={(e) => updateTradeDefaults({ defaultQuantity: e.target.value })}
-                    onBlur={showSaved}
-                    className="mt-1.5 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Default Stop Loss (%)</Label>
-                  <Input
-                    type="number"
-                    value={settings.defaultStopLossPercent}
-                    onChange={(e) => updateTradeDefaults({ defaultStopLossPercent: e.target.value })}
-                    onBlur={showSaved}
-                    placeholder="Optional"
-                    className="mt-1.5 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Default Risk-Reward Ratio</Label>
-                  <Input
-                    value={settings.defaultRiskRewardRatio}
-                    onChange={(e) => updateTradeDefaults({ defaultRiskRewardRatio: e.target.value })}
-                    onBlur={showSaved}
-                    placeholder="e.g., 1:2"
-                    className="mt-1.5 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Default Market Trend</Label>
-                  <Select 
-                    value={settings.defaultMarketTrend || "none"}
-                    onValueChange={(value) => {
-                      updateTradeDefaults({ defaultMarketTrend: value === "none" ? "" : value });
-                      showSaved();
-                    }}
-                  >
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue placeholder="Optional" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
-                      <SelectItem value="bullish">Bullish</SelectItem>
-                      <SelectItem value="bearish">Bearish</SelectItem>
-                      <SelectItem value="neutral">Neutral</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Timeframe (minutes)</Label>
-                  <Input
-                    type="number"
-                    value={settings.timeframeMinutes}
-                    onChange={(e) => updateTradeDefaults({ timeframeMinutes: parseInt(e.target.value) })}
-                    onBlur={showSaved}
-                    className="mt-1.5 font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-3 pt-4">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="autoCalcPosition"
-                    checked={settings.autoCalculatePositionSize}
-                    onCheckedChange={(checked) => {
-                      updateTradeDefaults({ autoCalculatePositionSize: !!checked });
-                      showSaved();
-                    }}
-                  />
-                  <Label htmlFor="autoCalcPosition" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                    Auto-calculate Position Size based on risk settings
-                  </Label>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="quickEntry"
-                    checked={settings.enableQuickEntryMode}
-                    onCheckedChange={(checked) => {
-                      updateTradeDefaults({ enableQuickEntryMode: !!checked });
-                      showSaved();
-                    }}
-                  />
-                  <Label htmlFor="quickEntry" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                    Enable Quick Entry Mode by default
-                  </Label>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Strategy Library */}
-          {activeCategory === 'strategy-library' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6 space-y-6`}>
-              <div className="flex items-center justify-between pb-4 border-b border-zinc-700">
-                <div className="flex items-center gap-2">
-                  <BookOpen className={`size-5 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
-                  <h2 className={`text-base font-medium ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
-                    Strategy Library
-                  </h2>
-                </div>
-                <Button size="sm" onClick={() => setShowStrategyForm(!showStrategyForm)} className="gap-2">
-                  <Plus className="size-4" />
-                  Add Strategy
-                </Button>
-              </div>
-
-              {showStrategyForm && (
-                <div className={`${isDark ? 'bg-zinc-900 border-zinc-700' : 'bg-neutral-50 border-neutral-200'} border rounded-lg p-4 space-y-4`}>
-                  <h3 className={`font-medium ${isDark ? 'text-zinc-200' : 'text-neutral-800'}`}>New Strategy Template</h3>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Strategy Name *</Label>
-                      <Input
-                        value={newStrategy.name}
-                        onChange={(e) => setNewStrategy({ ...newStrategy, name: e.target.value })}
-                        placeholder="e.g., Iron Condor"
-                        className="mt-1.5"
-                      />
-                    </div>
-                    <div>
-                      <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Setup Type *</Label>
-                      <Input
-                        value={newStrategy.setupType}
-                        onChange={(e) => setNewStrategy({ ...newStrategy, setupType: e.target.value })}
-                        placeholder="e.g., Range Bound"
-                        className="mt-1.5"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Entry Rules</Label>
-                    <Textarea
-                      value={newStrategy.entryRules}
-                      onChange={(e) => setNewStrategy({ ...newStrategy, entryRules: e.target.value })}
-                      placeholder="Describe entry conditions..."
-                      className="mt-1.5"
-                      rows={3}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Stop Loss Logic</Label>
-                      <Input
-                        value={newStrategy.stopLossLogic}
-                        onChange={(e) => setNewStrategy({ ...newStrategy, stopLossLogic: e.target.value })}
-                        placeholder="e.g., 20% of premium"
-                        className="mt-1.5"
-                      />
-                    </div>
-                    <div>
-                      <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Exit Logic</Label>
-                      <Input
-                        value={newStrategy.exitLogic}
-                        onChange={(e) => setNewStrategy({ ...newStrategy, exitLogic: e.target.value })}
-                        placeholder="e.g., 50% profit target"
-                        className="mt-1.5"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Market Condition</Label>
-                      <Input
-                        value={newStrategy.marketCondition}
-                        onChange={(e) => setNewStrategy({ ...newStrategy, marketCondition: e.target.value })}
-                        placeholder="e.g., Low volatility"
-                        className="mt-1.5"
-                      />
-                    </div>
-                    <div>
-                      <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Timeframe</Label>
-                      <Input
-                        value={newStrategy.timeframe}
-                        onChange={(e) => setNewStrategy({ ...newStrategy, timeframe: e.target.value })}
-                        placeholder="e.g., 5 min"
-                        className="mt-1.5"
-                      />
-                    </div>
-                    <div>
-                      <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Expected R:R</Label>
-                      <Input
-                        value={newStrategy.expectedRR}
-                        onChange={(e) => setNewStrategy({ ...newStrategy, expectedRR: e.target.value })}
-                        placeholder="e.g., 1:2"
-                        className="mt-1.5"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label className={isDark ? 'text-zinc-300' : 'text-neutral-700'}>Risk Grade</Label>
-                    <Select 
-                      value={newStrategy.riskGrade}
-                      onValueChange={(value: 'Low' | 'Medium' | 'High') => setNewStrategy({ ...newStrategy, riskGrade: value })}
-                    >
-                      <SelectTrigger className="mt-1.5">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Low">Low</SelectItem>
-                        <SelectItem value="Medium">Medium</SelectItem>
-                        <SelectItem value="High">High</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="flex gap-2 pt-2">
-                    <Button onClick={handleAddStrategy} className="gap-2">
-                      <Save className="size-4" />
-                      Save Strategy
-                    </Button>
-                    <Button variant="outline" onClick={() => setShowStrategyForm(false)}>
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-3">
-                {settings.strategies.length === 0 ? (
-                  <p className={`text-sm ${isDark ? 'text-zinc-500' : 'text-neutral-500'} text-center py-8`}>
-                    No strategies defined yet. Click "Add Strategy" to create one.
-                  </p>
-                ) : (
-                  settings.strategies.map((strategy) => (
-                    <div key={strategy.id} className={`${isDark ? 'bg-zinc-900 border-zinc-700' : 'bg-neutral-50 border-neutral-200'} border rounded-lg p-4`}>
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <h3 className={`font-medium ${isDark ? 'text-zinc-200' : 'text-neutral-800'}`}>
-                              {strategy.name}
-                            </h3>
-                            <span className={`text-xs px-2 py-0.5 rounded ${
-                              strategy.riskGrade === 'Low' 
-                                ? 'bg-green-900/30 text-green-400'
-                                : strategy.riskGrade === 'Medium'
-                                  ? 'bg-yellow-900/30 text-yellow-400'
-                                  : 'bg-red-900/30 text-red-400'
-                            }`}>
-                              {strategy.riskGrade} Risk
-                            </span>
-                          </div>
-                          <p className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mb-2`}>
-                            {strategy.setupType} • {strategy.timeframe} • {strategy.expectedRR}
-                          </p>
-                          {strategy.entryRules && (
-                            <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'} line-clamp-2`}>
-                              {strategy.entryRules}
-                            </p>
-                          )}
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => deleteStrategy(strategy.id)}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="flex items-center space-x-2 pt-4 border-t border-zinc-700">
-                <Checkbox
-                  id="requireStrategy"
-                  checked={settings.requireStrategyTag}
-                  onCheckedChange={(checked) => {
-                    updateTradeDefaults({ requireStrategyTag: !!checked });
-                    showSaved();
-                  }}
-                />
-                <Label htmlFor="requireStrategy" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                  Only allow trades tagged to existing strategy
-                </Label>
-              </div>
-            </div>
-          )}
-
-          {/* Discipline Rules */}
-          {activeCategory === 'discipline-rules' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6 space-y-6`}>
-              <div className="flex items-center gap-2 pb-4 border-b border-zinc-700">
-                <ShieldAlert className={`size-5 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
-                <h2 className={`text-base font-medium ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
-                  Discipline Rules Engine
-                </h2>
-              </div>
-              <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
-                Automatically detect and flag violations in trading discipline.
-              </p>
-
-              <div className="space-y-4">
-                <div className="flex items-start space-x-3">
-                  <Checkbox
-                    id="flagSL"
-                    checked={settings.flagMovedStopLoss}
-                    onCheckedChange={(checked) => {
-                      updateDisciplineRules({ flagMovedStopLoss: !!checked });
-                      showSaved();
-                    }}
-                    className="mt-1"
-                  />
-                  <div>
-                    <Label htmlFor="flagSL" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                      Flag if Stop Loss moved against plan
-                    </Label>
-                    <p className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-0.5`}>
-                      Detects when you moved your SL to give more room to a losing trade
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3">
-                  <Checkbox
-                    id="flagExit"
-                    checked={settings.flagEarlyExit}
-                    onCheckedChange={(checked) => {
-                      updateDisciplineRules({ flagEarlyExit: !!checked });
-                      showSaved();
-                    }}
-                    className="mt-1"
-                  />
-                  <div>
-                    <Label htmlFor="flagExit" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                      Flag if exited before target without reason
-                    </Label>
-                    <p className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-0.5`}>
-                      Highlights premature exits that weren't part of the plan
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3">
-                  <Checkbox
-                    id="flagNoSL"
-                    checked={settings.flagNoStopLoss}
-                    onCheckedChange={(checked) => {
-                      updateDisciplineRules({ flagNoStopLoss: !!checked });
-                      showSaved();
-                    }}
-                    className="mt-1"
-                  />
-                  <div>
-                    <Label htmlFor="flagNoSL" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                      Flag if no predefined Stop Loss entered
-                    </Label>
-                    <p className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-0.5`}>
-                      Warns when entering a trade without defining risk
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3">
-                  <Checkbox
-                    id="flagTime"
-                    checked={settings.flagOutsideTimeWindow}
-                    onCheckedChange={(checked) => {
-                      updateDisciplineRules({ flagOutsideTimeWindow: !!checked });
-                      showSaved();
-                    }}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <Label htmlFor="flagTime" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                      Flag if trade taken outside allowed time window
-                    </Label>
-                    <p className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-0.5 mb-2`}>
-                      Only trade during your defined hours
-                    </p>
-                    {settings.flagOutsideTimeWindow && (
-                      <div className="grid grid-cols-2 gap-3 mt-2">
-                        <div>
-                          <Label className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>Start Time</Label>
-                          <Input
-                            type="time"
-                            value={settings.tradingTimeStart}
-                            onChange={(e) => updateDisciplineRules({ tradingTimeStart: e.target.value })}
-                            onBlur={showSaved}
-                            className="mt-1 font-mono text-sm"
-                          />
-                        </div>
-                        <div>
-                          <Label className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>End Time</Label>
-                          <Input
-                            type="time"
-                            value={settings.tradingTimeEnd}
-                            onChange={(e) => updateDisciplineRules({ tradingTimeEnd: e.target.value })}
-                            onBlur={showSaved}
-                            className="mt-1 font-mono text-sm"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3">
-                  <Checkbox
-                    id="flagOvertrade"
-                    checked={settings.flagOvertrading}
-                    onCheckedChange={(checked) => {
-                      updateDisciplineRules({ flagOvertrading: !!checked });
-                      showSaved();
-                    }}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <Label htmlFor="flagOvertrade" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                      Flag overtrading (trades per day limit)
-                    </Label>
-                    {settings.flagOvertrading && (
-                      <Input
-                        type="number"
-                        value={settings.maxTradesPerDay}
-                        onChange={(e) => updateDisciplineRules({ maxTradesPerDay: e.target.value })}
-                        onBlur={showSaved}
-                        placeholder="Max trades per day"
-                        className="mt-2 w-40 font-mono"
-                      />
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center space-x-2 pt-4 border-t border-zinc-700">
-                <Checkbox
-                  id="autoMark"
-                  checked={settings.autoMarkDisciplineError}
-                  onCheckedChange={(checked) => {
-                    updateDisciplineRules({ autoMarkDisciplineError: !!checked });
-                    showSaved();
-                  }}
-                />
-                <Label htmlFor="autoMark" className={`font-medium cursor-pointer ${isDark ? 'text-zinc-200' : 'text-neutral-800'}`}>
-                  Auto-mark discipline error when rule violated
-                </Label>
-              </div>
-            </div>
-          )}
-
           {/* Psychology Settings */}
           {activeCategory === 'psychology-settings' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6`}>
+            <div className={`${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'} border rounded-2xl shadow-sm p-7`}>
               <PsychologySettings isDark={isDark} />
             </div>
           )}
 
           {/* Data & Backup */}
           {activeCategory === 'data-backup' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6 space-y-6`}>
-              <div className="flex items-center gap-2 pb-4 border-b border-zinc-700">
-                <Database className={`size-5 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
-                <h2 className={`text-base font-medium ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
+            <div className={`${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'} border rounded-2xl shadow-sm p-7 space-y-8`}>
+              <div className="flex items-center gap-3 pb-6 border-b ${isDark ? 'border-zinc-800' : 'border-neutral-200'}">
+                <Database className={`size-6 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
+                <h2 className={`text-xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
                   Data & Backup
                 </h2>
               </div>
 
               <div>
-                <h3 className={`font-medium mb-3 ${isDark ? 'text-zinc-200' : 'text-neutral-800'}`}>Export Data</h3>
+                <h3 className={`font-semibold mb-4 text-base ${isDark ? 'text-zinc-200' : 'text-neutral-800'}`}>Export Data</h3>
                 <div className="flex gap-3">
-                  <Button onClick={handleExportCSV} variant="outline" className="gap-2">
+                  <Button onClick={handleExportCSV} variant="outline" className="gap-2 rounded-xl">
                     <Download className="size-4" />
                     Export to CSV
                   </Button>
-                  <Button onClick={handleExportExcel} variant="outline" className="gap-2">
+                  <Button onClick={handleExportExcel} variant="outline" className="gap-2 rounded-xl">
                     <Download className="size-4" />
                     Export to Excel
                   </Button>
@@ -1280,18 +785,18 @@ export function Settings() {
               </div>
 
               <div>
-                <h3 className={`font-medium mb-3 ${isDark ? 'text-zinc-200' : 'text-neutral-800'}`}>Import Data</h3>
-                <Button onClick={handleImport} variant="outline" className="gap-2">
+                <h3 className={`font-semibold mb-4 text-base ${isDark ? 'text-zinc-200' : 'text-neutral-800'}`}>Import Data</h3>
+                <Button onClick={handleImport} variant="outline" className="gap-2 rounded-xl">
                   <Upload className="size-4" />
                   Import Trades
                 </Button>
-                <p className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-2`}>
+                <p className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-3`}>
                   Import trades from CSV or Excel file
                 </p>
               </div>
 
-              <div className="space-y-3 pt-4 border-t border-zinc-700">
-                <div className="flex items-center space-x-2">
+              <div className={`space-y-4 pt-6 border-t ${isDark ? 'border-zinc-800' : 'border-neutral-200'}`}>
+                <div className="flex items-center space-x-3">
                   <Checkbox
                     id="autoBackup"
                     checked={settings.autoBackup}
@@ -1300,12 +805,12 @@ export function Settings() {
                       showSaved();
                     }}
                   />
-                  <Label htmlFor="autoBackup" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                  <Label htmlFor="autoBackup" className={`font-normal cursor-pointer text-sm ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
                     Auto Backup (saves data locally every hour)
                   </Label>
                 </div>
 
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-3">
                   <Checkbox
                     id="cloudSync"
                     checked={settings.cloudSync}
@@ -1314,25 +819,25 @@ export function Settings() {
                       showSaved();
                     }}
                   />
-                  <Label htmlFor="cloudSync" className={`font-normal cursor-pointer ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                  <Label htmlFor="cloudSync" className={`font-normal cursor-pointer text-sm ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
                     Cloud Sync (requires account connection)
                   </Label>
                 </div>
               </div>
 
-              <div className={`${isDark ? 'bg-red-900/20 border-red-800' : 'bg-red-50 border-red-200'} border rounded-lg p-4 mt-6`}>
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="size-5 text-red-600 flex-shrink-0 mt-0.5" />
+              <div className={`${isDark ? 'bg-red-900/10 border-red-800/30' : 'bg-red-50 border-red-200'} border rounded-2xl p-6 mt-8`}>
+                <div className="flex items-start gap-4">
+                  <AlertTriangle className="size-6 text-red-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <h3 className={`font-medium mb-2 ${isDark ? 'text-red-200' : 'text-red-900'}`}>Danger Zone</h3>
-                    <p className={`text-sm mb-3 ${isDark ? 'text-red-300' : 'text-red-800'}`}>
+                    <h3 className={`font-semibold mb-2 text-base ${isDark ? 'text-red-200' : 'text-red-900'}`}>Danger Zone</h3>
+                    <p className={`text-sm mb-4 ${isDark ? 'text-red-300' : 'text-red-800'}`}>
                       This will permanently delete all your trades, settings, and data. This action cannot be undone.
                     </p>
-                    <Button 
+                    <Button
                       onClick={handleResetData}
                       variant="destructive"
                       size="sm"
-                      className="gap-2"
+                      className="gap-2 rounded-xl"
                     >
                       {showResetConfirm ? 'Click Again to Confirm' : 'Reset All Data'}
                     </Button>
@@ -1342,36 +847,8 @@ export function Settings() {
             </div>
           )}
 
-          {/* Notifications */}
-          {activeCategory === 'notifications' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6`}>
-              <div className="flex items-center gap-2 pb-4 border-b border-zinc-700">
-                <Bell className={`size-5 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
-                <h2 className={`text-base font-medium ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
-                  Notifications
-                </h2>
-              </div>
-              <p className={`text-sm ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-6 text-center py-12`}>
-                Notification settings coming soon...
-              </p>
-            </div>
-          )}
-
-          {/* Customization */}
-          {activeCategory === 'customization' && (
-            <div className={`${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'} border rounded-lg p-6`}>
-              <div className="flex items-center gap-2 pb-4 border-b border-zinc-700">
-                <Palette className={`size-5 ${isDark ? 'text-zinc-400' : 'text-neutral-400'}`} />
-                <h2 className={`text-base font-medium ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
-                  Customization
-                </h2>
-              </div>
-              <p className={`text-sm ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-6 text-center py-12`}>
-                Theme and customization options coming soon...
-              </p>
-            </div>
-          )}
         </main>
+      </div>
       </div>
 
       {/* Phase CSV Validation Dialog */}
@@ -1383,6 +860,7 @@ export function Settings() {
           result={phaseValidationResult}
           title="Trading Phases Import Validation"
           isDark={isDark}
+          isLoading={isImportingPhases}
         />
       )}
     </div>

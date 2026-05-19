@@ -23,14 +23,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import {
-  MoreVertical,
   Plus,
   Trash2,
   Edit2,
-  GripVertical,
   Upload,
-  Info,
   RefreshCw,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -40,6 +39,7 @@ import {
   useSettings,
   PsychologyTag,
 } from "../../hooks/useSettings";
+import { usePsychologySettings } from "../../hooks/usePsychologySettings";
 import {
   Tooltip,
   TooltipContent,
@@ -113,7 +113,7 @@ const DEFAULT_COLUMNS = [
 ];
 
 // Hardcoded default data for Entry Phase
-const DEFAULT_ENTRY_DATA: PsychologyEntry[] = [
+export const DEFAULT_ENTRY_DATA: PsychologyEntry[] = [
   {
     id: "E001",
     type: "Impulsive",
@@ -364,7 +364,7 @@ const DEFAULT_ENTRY_DATA: PsychologyEntry[] = [
 ];
 
 // Default data for In-Trade Phase
-const DEFAULT_INTRADE_DATA: PsychologyEntry[] = [
+export const DEFAULT_INTRADE_DATA: PsychologyEntry[] = [
   {
     id: "IT001",
     type: "Panic",
@@ -505,7 +505,7 @@ const DEFAULT_INTRADE_DATA: PsychologyEntry[] = [
 ];
 
 // Default data for Exit Phase
-const DEFAULT_EXIT_DATA: PsychologyEntry[] = [
+export const DEFAULT_EXIT_DATA: PsychologyEntry[] = [
     {
     id: "EX001",
     type: 'Panic',
@@ -613,7 +613,7 @@ const DEFAULT_EXIT_DATA: PsychologyEntry[] = [
 ];
 
 // Default data for Post-Exit Phase
-const DEFAULT_POSTEXIT_DATA: PsychologyEntry[] = [
+export const DEFAULT_POSTEXIT_DATA: PsychologyEntry[] = [
   {
     id: "PE001",
     type: "Regret",
@@ -760,110 +760,111 @@ export function PsychologySettings({
   const [showAddColumn, setShowAddColumn] = useState(false);
   const [newColumnName, setNewColumnName] = useState("");
   const [isEditMode, setIsEditMode] = useState(false);
+  const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Get settings hook for syncing emotion tags
-  const { settings, updatePsychologyTags } = useSettings();
-
-  // Load data from localStorage or use defaults
-  const loadPhaseData = (phase: Phase): PhaseData => {
-    const stored = localStorage.getItem(
-      `psychologySettings_${phase}`,
-    );
-    if (stored) {
-      return JSON.parse(stored);
-    }
-    // Return defaults based on phase
-    const defaultDataMap: Record<Phase, PsychologyEntry[]> = {
-      entry: DEFAULT_ENTRY_DATA,
-      inTrade: DEFAULT_INTRADE_DATA,
-      exit: DEFAULT_EXIT_DATA,
-      postExit: DEFAULT_POSTEXIT_DATA,
-    };
-
-    return {
-      entries: defaultDataMap[phase],
-      customColumns: [],
-    };
+  const toggleCard = (id: string) => {
+    setExpandedCards(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
   };
 
-  const [phaseData, setPhaseData] = useState<
-    Record<Phase, PhaseData>
-  >({
-    entry: loadPhaseData("entry"),
-    inTrade: loadPhaseData("inTrade"),
-    exit: loadPhaseData("exit"),
-    postExit: loadPhaseData("postExit"),
-  });
+  // Note: settings hook no longer used for psychology tags (managed by usePsychologySettings)
 
-  // Initialize localStorage with default data if not present
+  // Use psychology settings hook
+  const { entries, customColumns, loadEntries, seedDefaults, isLoading } = usePsychologySettings();
+
+  // Transform hook data into component format
+  const phaseData: Record<Phase, PhaseData> = {
+    entry: { entries: entries.entry, customColumns: customColumns.entry },
+    inTrade: { entries: entries.inTrade, customColumns: customColumns.inTrade },
+    exit: { entries: entries.exit, customColumns: customColumns.exit },
+    postExit: { entries: entries.postExit, customColumns: customColumns.postExit },
+  };
+
+  // Load entries on mount (auto-seeds if no data exists)
   useEffect(() => {
-    const phases: Phase[] = [
-      "entry",
-      "inTrade",
-      "exit",
-      "postExit",
-    ];
-    phases.forEach((phase) => {
-      const stored = localStorage.getItem(
-        `psychologySettings_${phase}`,
-      );
-      if (!stored) {
-        // Save default data to localStorage
-        localStorage.setItem(
-          `psychologySettings_${phase}`,
-          JSON.stringify(phaseData[phase]),
-        );
-      }
-    });
-  }, []);
+    let isMounted = true;
 
-  // Sync emotion types with Trade Journal dropdowns
-  useEffect(() => {
-    const syncEmotionsToSettings = () => {
-      const allEmotions: PsychologyTag[] = [];
+    const loadData = async () => {
+      if (!isMounted) return;
 
-      // Map phase names to category names
-      const phaseToCategory: Record<
-        Phase,
-        PsychologyTag["category"]
-      > = {
-        entry: "entry",
-        inTrade: "inTrade",
-        exit: "exit",
-        postExit: "postExit",
-      };
+      await loadEntries();
 
-      // Extract emotion types from all phases
-      Object.entries(phaseData).forEach(([phase, data]) => {
-        const category = phaseToCategory[phase as Phase];
-        data.entries.forEach((entry, index) => {
-          if (entry.type && entry.type.trim()) {
-            allEmotions.push({
-              id: `${phase}_${entry.id}`,
-              name: entry.type,
-              category,
-            });
-          }
+      if (!isMounted) return;
+
+      // Check if seeding is needed (after loadEntries completes)
+      const currentState = usePsychologySettings.getState();
+      const hasAnyEntries =
+        currentState.entries.entry.length > 0 ||
+        currentState.entries.inTrade.length > 0 ||
+        currentState.entries.exit.length > 0 ||
+        currentState.entries.postExit.length > 0;
+
+      if (!hasAnyEntries && !currentState.isSeeded) {
+        // Seed with defaults (only if not already seeded)
+        await seedDefaults({
+          entry: DEFAULT_ENTRY_DATA,
+          inTrade: DEFAULT_INTRADE_DATA,
+          exit: DEFAULT_EXIT_DATA,
+          postExit: DEFAULT_POSTEXIT_DATA,
         });
-      });
-
-      // Update settings if emotions have changed
-      if (allEmotions.length > 0) {
-        updatePsychologyTags({ emotionalStates: allEmotions });
       }
     };
 
-    syncEmotionsToSettings();
-  }, [phaseData, updatePsychologyTags]);
+    loadData();
 
-  // Save to localStorage whenever data changes
+    return () => {
+      isMounted = false;
+    };
+  }, []); // Empty deps - runs only once on mount
+
+  // Note: Emotion sync removed - Trade Journal now reads directly from psychology_entries table
+
+  // Save to database whenever data changes
   const savePhaseData = (phase: Phase, data: PhaseData) => {
-    localStorage.setItem(
-      `psychologySettings_${phase}`,
-      JSON.stringify(data),
-    );
-    setPhaseData((prev) => ({ ...prev, [phase]: data }));
+    (async () => {
+      try {
+        // Get hook reference
+        const { deleteEntry, addEntry, updateEntry } = usePsychologySettings.getState();
+
+        // Get current entries for this phase
+        const currentEntries = entries[phase];
+
+        // Find entries to delete (exist in current but not in new data)
+        const newEntryIds = data.entries.map(e => e.id);
+        const entriesToDelete = currentEntries.filter(e => !newEntryIds.includes(e.id));
+
+        // Delete removed entries
+        for (const entry of entriesToDelete) {
+          await deleteEntry(phase, entry.id);
+        }
+
+        // Add or update entries
+        for (const entry of data.entries) {
+          const exists = currentEntries.find(e => e.id === entry.id);
+          if (exists) {
+            // Update existing
+            await updateEntry(phase, entry.id, entry);
+          } else {
+            // Add new
+            await addEntry(phase, entry);
+          }
+        }
+
+        // NOTE: No loadEntries() call here - individual CRUD operations update state
+        // This prevents unnecessary re-renders and database queries
+      } catch (error) {
+        console.error('Error saving phase data:', error);
+        toast.error('Failed to save changes');
+      }
+    })();
   };
 
   // CSV Import Handler
@@ -1165,7 +1166,7 @@ export function PsychologySettings({
     savePhaseData(activeTab, updatedData);
   };
 
-  const handleResetToDefault = () => {
+  const handleResetToDefault = async () => {
     const defaultDataMap: Record<Phase, PsychologyEntry[]> = {
       entry: DEFAULT_ENTRY_DATA,
       inTrade: DEFAULT_INTRADE_DATA,
@@ -1173,13 +1174,13 @@ export function PsychologySettings({
       postExit: DEFAULT_POSTEXIT_DATA,
     };
 
-    const resetData: PhaseData = {
-      entries: defaultDataMap[activeTab],
-      customColumns: [],
-    };
-
-    savePhaseData(activeTab, resetData);
-    toast.success(`Reset ${activeTab} phase to default data`);
+    try {
+      await usePsychologySettings.getState().resetPhaseToDefaults(activeTab, defaultDataMap[activeTab]);
+      toast.success(`Reset ${activeTab} phase to default data`);
+    } catch (error) {
+      console.error('Error resetting to defaults:', error);
+      toast.error('Failed to reset to defaults');
+    }
   };
 
   const handleCategoryChange = (
@@ -1216,11 +1217,17 @@ export function PsychologySettings({
     })),
   ];
 
+  // Extract preview bullets from typical signs
+  const getPreviewBullets = (typicalSigns: string): string[] => {
+    if (!typicalSigns) return [];
+    const bullets = typicalSigns.split('\n').filter(b => b.trim().startsWith('▪'));
+    return bullets.slice(0, 3).map(b => b.trim());
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-6">{/* Header */}
       <div
-        className={`pb-4 border-b ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
+        className={`pb-4 border-b ${isDark ? "border-zinc-800" : "border-neutral-200"}`}
       >
         <div className="flex items-center gap-2">
           <h2
@@ -1239,7 +1246,7 @@ export function PsychologySettings({
 
       {/* Tabs */}
       <div
-        className={`border-b ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
+        className={`border-b ${isDark ? "border-zinc-800" : "border-neutral-200"}`}
       >
         <div className="flex gap-1 -mb-px">
           {tabs.map((tab) => (
@@ -1262,21 +1269,21 @@ export function PsychologySettings({
         </div>
       </div>
 
-      {/* Table Container */}
+      {/* Card Container */}
       <div
-        className={`border rounded-lg overflow-hidden ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
+        className={`border rounded-2xl overflow-hidden ${isDark ? "border-zinc-800" : "border-neutral-200"}`}
       >
         {/* Action Bar */}
         <div
-          className={`flex items-center justify-between px-4 py-3 border-b ${isDark ? "bg-zinc-800 border-zinc-700" : "bg-neutral-50 border-neutral-200"}`}
+          className={`flex items-center justify-between px-6 py-4 border-b ${isDark ? "bg-zinc-900/50 border-zinc-800" : "bg-neutral-50 border-neutral-200"}`}
         >
           <div
             className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
           >
             {currentData.entries.length}{" "}
             {currentData.entries.length === 1
-              ? "entry"
-              : "entries"}
+              ? "emotion"
+              : "emotions"}
           </div>
           <div className="flex items-center gap-2">
             {isEditMode && (
@@ -1324,7 +1331,7 @@ export function PsychologySettings({
                     onClick={() => setShowAddColumn(true)}
                     size="sm"
                     variant="outline"
-                    className={`h-8 px-3 text-xs ${isDark ? "border-zinc-600 text-zinc-300 hover:bg-zinc-700" : "border-neutral-300 text-neutral-700 hover:bg-neutral-100"}`}
+                    className={`h-8 px-3 text-xs rounded-xl ${isDark ? "border-zinc-600 text-zinc-300 hover:bg-zinc-700" : "border-neutral-300 text-neutral-700 hover:bg-neutral-100"}`}
                   >
                     <Plus className="size-3 mr-1" />
                     Add Column
@@ -1333,10 +1340,10 @@ export function PsychologySettings({
                 <Button
                   onClick={handleAddRow}
                   size="sm"
-                  className="h-8 px-3 text-xs"
+                  className="h-8 px-3 text-xs rounded-xl"
                 >
                   <Plus className="size-3 mr-1" />
-                  Add Row
+                  Add Emotion
                 </Button>
               </>
             )}
@@ -1348,7 +1355,7 @@ export function PsychologySettings({
                   onClick={handleResetToDefault}
                   size="sm"
                   variant="outline"
-                  className={`h-8 px-3 text-xs ${
+                  className={`h-8 px-3 text-xs rounded-xl ${
                     isDark
                       ? "border-zinc-600 text-zinc-300 hover:bg-zinc-700"
                       : "border-neutral-300 text-neutral-700 hover:bg-neutral-100"
@@ -1388,7 +1395,7 @@ export function PsychologySettings({
                   onClick={handleImportClick}
                   size="sm"
                   variant="outline"
-                  className={`h-8 px-3 text-xs ${
+                  className={`h-8 px-3 text-xs rounded-xl ${
                     isDark
                       ? "border-zinc-600 text-zinc-300 hover:bg-zinc-700"
                       : "border-neutral-300 text-neutral-700 hover:bg-neutral-100"
@@ -1426,7 +1433,7 @@ export function PsychologySettings({
               onClick={() => setIsEditMode(!isEditMode)}
               size="sm"
               variant={isEditMode ? "default" : "outline"}
-              className={`h-8 px-3 text-xs ${
+              className={`h-8 px-3 text-xs rounded-xl ${
                 !isEditMode && isDark
                   ? "border-zinc-600 text-zinc-300 hover:bg-zinc-700"
                   : !isEditMode
@@ -1440,274 +1447,287 @@ export function PsychologySettings({
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-auto max-h-[calc(100vh-400px)]">
-          <table className="w-full">
-            {/* Header */}
-            <thead
-              className={`sticky top-0 z-10 ${isDark ? "bg-zinc-800" : "bg-neutral-100"}`}
+        {/* Expandable Cards */}
+        <div className={`p-6 space-y-3 overflow-auto max-h-[calc(100vh-350px)] ${isDark ? "bg-black" : "bg-white"}`}>
+          {currentData.entries.length === 0 ? (
+            <div
+              className={`px-4 py-12 text-center text-sm ${isDark ? "text-zinc-500" : "text-neutral-500"}`}
             >
-              <tr>
-                <th
-                  className={`px-3 py-2 text-left text-xs font-medium w-12 border-b ${isDark ? "text-zinc-400 border-zinc-700" : "text-neutral-600 border-neutral-200"}`}
+              No emotions yet. Click "Add Emotion" to get started.
+            </div>
+          ) : (
+            currentData.entries.map((entry, idx) => {
+              const isExpanded = expandedCards.has(entry.id);
+              const previewBullets = getPreviewBullets(entry.typicalSigns);
+              const categoryColor =
+                entry.category === "red"
+                  ? "border-l-red-500"
+                  : entry.category === "amber"
+                    ? "border-l-amber-500"
+                    : entry.category === "green"
+                      ? "border-l-green-500"
+                      : "border-l-zinc-700";
+
+              return (
+                <div
+                  key={entry.id}
+                  className={`rounded-2xl border-l-4 shadow-sm transition-all ${categoryColor} ${
+                    isDark
+                      ? "bg-zinc-900/50 border border-zinc-800"
+                      : "bg-white border border-neutral-200"
+                  }`}
                 >
-                  #
-                </th>
-                {allColumns.map((col, idx) => (
-                  <th
-                    key={col.key}
-                    style={{ minWidth: col.width }}
-                    className={`px-3 py-2 text-left text-xs font-medium border-b ${isDark ? "text-zinc-400 border-zinc-700" : "text-neutral-600 border-neutral-200"}`}
+                  {/* Collapsed Header */}
+                  <div
+                    onClick={() => toggleCard(entry.id)}
+                    className={`px-5 py-4 cursor-pointer transition-colors ${
+                      isDark ? "hover:bg-zinc-800/50" : "hover:bg-neutral-50"
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span>{col.label}</span>
-                      {isEditMode &&
-                        idx >= DEFAULT_COLUMNS.length && (
-                          <button
-                            onClick={() =>
-                              handleDeleteColumn(col.key)
-                            }
-                            className={`ml-2 ${isDark ? "text-zinc-500 hover:text-red-400" : "text-neutral-400 hover:text-red-600"}`}
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`flex-shrink-0 ${
+                              isDark ? "text-zinc-500" : "text-neutral-400"
+                            }`}
                           >
-                            <Trash2 className="size-3" />
-                          </button>
-                        )}
-                    </div>
-                  </th>
-                ))}
-                {isEditMode && (
-                  <th
-                    className={`px-3 py-2 text-left text-xs font-medium w-16 border-b ${isDark ? "text-zinc-400 border-zinc-700" : "text-neutral-600 border-neutral-200"}`}
-                  >
-                    Actions
-                  </th>
-                )}
-              </tr>
-            </thead>
-
-            {/* Body */}
-            <tbody
-              className={isDark ? "bg-zinc-900" : "bg-white"}
-            >
-              {currentData.entries.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={
-                      allColumns.length + (isEditMode ? 2 : 1)
-                    }
-                    className={`px-4 py-12 text-center text-sm ${isDark ? "text-zinc-500" : "text-neutral-500"}`}
-                  >
-                    No entries yet. Click "Add Row" to get
-                    started.
-                  </td>
-                </tr>
-              ) : (
-                currentData.entries.map((entry, rowIdx) => (
-                  <tr
-                    key={entry.id}
-                    className={`border-b ${isDark ? "border-zinc-800 hover:bg-zinc-800/50" : "border-neutral-100 hover:bg-neutral-50"}`}
-                  >
-                    {/* Row Number */}
-                    <td
-                      className={`px-3 py-2 text-xs ${isDark ? "text-zinc-500" : "text-neutral-500"}`}
-                    >
-                      {rowIdx + 1}
-                    </td>
-
-                    {/* Data Cells */}
-                    {allColumns.map((col) => {
-                      const isEditing =
-                        editingCell?.rowId === entry.id &&
-                        editingCell?.column === col.key;
-                      const value = entry[col.key] || "";
-
-                      // Special handling for category column
-                      if (col.key === "category") {
-                        return (
-                          <td
-                            key={col.key}
-                            className="px-3 py-2"
-                            style={{ minWidth: col.width }}
-                          >
-                            {isEditMode ? (
-                              <select
-                                value={entry.category || ""}
-                                onChange={(e) =>
-                                  handleCategoryChange(
-                                    entry.id,
-                                    e.target.value as
-                                      | "red"
-                                      | "amber"
-                                      | "green"
-                                      | "",
-                                  )
-                                }
-                                className={`text-xs w-full px-2 py-1.5 rounded border ${
-                                  isDark
-                                    ? "bg-zinc-800 border-zinc-600 text-zinc-300"
-                                    : "bg-white border-neutral-300 text-neutral-700"
+                            {isExpanded ? (
+                              <ChevronDown className="size-4" />
+                            ) : (
+                              <ChevronRight className="size-4" />
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <h3
+                              className={`text-sm font-medium ${
+                                isDark ? "text-zinc-100" : "text-neutral-900"
+                              }`}
+                            >
+                              {entry.type || `Emotion #${idx + 1}`}
+                            </h3>
+                            {!isExpanded && entry.coreEmotion && (
+                              <p
+                                className={`text-xs mt-1 line-clamp-1 ${
+                                  isDark ? "text-zinc-400" : "text-neutral-600"
                                 }`}
                               >
-                                <option value="">
-                                  Select...
-                                </option>
-                                <option value="red">
-                                  🔴 Red
-                                </option>
-                                <option value="amber">
-                                  🟡 Amber
-                                </option>
-                                <option value="green">
-                                  🟢 Green
-                                </option>
-                              </select>
-                            ) : (
+                                {entry.coreEmotion.replace(/^▪\s*/, "")}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Preview Bullets (Collapsed Only) */}
+                        {!isExpanded && previewBullets.length > 0 && (
+                          <div className="mt-3 ml-7 space-y-1">
+                            {previewBullets.map((bullet, i) => (
                               <div
-                                className={`text-xs px-2 py-1.5 min-h-[36px] ${isDark ? "text-zinc-300" : "text-neutral-700"}`}
+                                key={i}
+                                className={`text-xs ${
+                                  isDark ? "text-zinc-500" : "text-neutral-500"
+                                }`}
                               >
-                                {entry.category === "red" &&
-                                  "🔴 Red"}
-                                {entry.category === "amber" &&
-                                  "🟡 Amber"}
-                                {entry.category === "green" &&
-                                  "🟢 Green"}
-                                {!entry.category && (
-                                  <span
-                                    className={
-                                      isDark
-                                        ? "text-zinc-600"
-                                        : "text-neutral-400"
+                                {bullet}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Category Badge & Delete */}
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {entry.category && (
+                          <div
+                            className={`text-xs px-2 py-1 rounded-lg ${
+                              entry.category === "red"
+                                ? "bg-red-500/10 text-red-400"
+                                : entry.category === "amber"
+                                  ? "bg-amber-500/10 text-amber-400"
+                                  : "bg-green-500/10 text-green-400"
+                            }`}
+                          >
+                            {entry.category === "red" && "🔴"}
+                            {entry.category === "amber" && "🟡"}
+                            {entry.category === "green" && "🟢"}
+                          </div>
+                        )}
+                        {isEditMode && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteRow(entry.id);
+                            }}
+                            className={`p-1.5 rounded-lg transition-colors ${
+                              isDark
+                                ? "text-zinc-500 hover:text-red-400 hover:bg-zinc-800"
+                                : "text-neutral-400 hover:text-red-600 hover:bg-neutral-100"
+                            }`}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Expanded Content */}
+                  {isExpanded && (
+                    <div
+                      className={`px-5 pb-5 space-y-4 border-t ${
+                        isDark ? "border-zinc-800" : "border-neutral-200"
+                      }`}
+                    >
+                      <div className="pt-4 grid gap-4">
+                        {/* All Editable Fields */}
+                        {allColumns.map((col) => {
+                          const isEditing =
+                            editingCell?.rowId === entry.id &&
+                            editingCell?.column === col.key;
+                          const value = entry[col.key] || "";
+
+                          // Special handling for category
+                          if (col.key === "category") {
+                            return (
+                              <div key={col.key} className="space-y-2">
+                                <label
+                                  className={`text-xs font-medium ${
+                                    isDark ? "text-zinc-400" : "text-neutral-600"
+                                  }`}
+                                >
+                                  {col.label}
+                                </label>
+                                {isEditMode ? (
+                                  <select
+                                    value={entry.category || ""}
+                                    onChange={(e) =>
+                                      handleCategoryChange(
+                                        entry.id,
+                                        e.target.value as
+                                          | "red"
+                                          | "amber"
+                                          | "green"
+                                          | ""
+                                      )
                                     }
+                                    className={`text-xs w-full px-3 py-2 rounded-xl border ${
+                                      isDark
+                                        ? "bg-zinc-800 border-zinc-700 text-zinc-300"
+                                        : "bg-white border-neutral-300 text-neutral-700"
+                                    }`}
                                   >
-                                    —
-                                  </span>
+                                    <option value="">Select...</option>
+                                    <option value="red">🔴 Red</option>
+                                    <option value="amber">🟡 Amber</option>
+                                    <option value="green">🟢 Green</option>
+                                  </select>
+                                ) : (
+                                  <div
+                                    className={`text-xs px-3 py-2 rounded-xl ${
+                                      isDark
+                                        ? "bg-zinc-800/50 text-zinc-300"
+                                        : "bg-neutral-50 text-neutral-700"
+                                    }`}
+                                  >
+                                    {entry.category === "red" && "🔴 Red"}
+                                    {entry.category === "amber" && "🟡 Amber"}
+                                    {entry.category === "green" && "🟢 Green"}
+                                    {!entry.category && (
+                                      <span
+                                        className={
+                                          isDark ? "text-zinc-600" : "text-neutral-400"
+                                        }
+                                      >
+                                        —
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
                               </div>
-                            )}
-                          </td>
-                        );
-                      }
-
-                      return (
-                        <td
-                          key={col.key}
-                          className="px-3 py-2"
-                          style={{ minWidth: col.width }}
-                        >
-                          {isEditing ? (
-                            <div className="flex items-start gap-1">
-                              <Textarea
-                                value={editValue}
-                                onChange={(e) =>
-                                  setEditValue(e.target.value)
-                                }
-                                className={`text-xs min-h-[60px] ${isDark ? "bg-zinc-800 border-zinc-600" : "bg-white border-neutral-300"}`}
-                                autoFocus
-                                onKeyDown={(e) => {
-                                  if (
-                                    e.key === "Enter" &&
-                                    e.ctrlKey
-                                  ) {
-                                    handleSaveEdit();
-                                  } else if (
-                                    e.key === "Escape"
-                                  ) {
-                                    handleCancelEdit();
-                                  }
-                                }}
-                              />
-                              <div className="flex flex-col gap-1">
-                                <Button
-                                  onClick={handleSaveEdit}
-                                  size="sm"
-                                  className="h-6 px-2"
-                                >
-                                  ✓
-                                </Button>
-                                <Button
-                                  onClick={handleCancelEdit}
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-6 px-2"
-                                >
-                                  ✕
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div
-                              onClick={
-                                isEditMode
-                                  ? () =>
-                                      handleStartEdit(
-                                        entry.id,
-                                        col.key,
-                                        value,
-                                      )
-                                  : undefined
-                              }
-                              className={`text-xs rounded px-2 py-1.5 min-h-[36px] whitespace-pre-wrap ${
-                                isEditMode
-                                  ? isDark
-                                    ? "cursor-pointer hover:bg-zinc-800 text-zinc-300"
-                                    : "cursor-pointer hover:bg-neutral-100 text-neutral-700"
-                                  : isDark
-                                    ? "text-zinc-300"
-                                    : "text-neutral-700"
-                              } ${!value && (isDark ? "text-zinc-600" : "text-neutral-400")}`}
-                            >
-                              {value ||
-                                (isEditMode
-                                  ? "Click to edit"
-                                  : "—")}
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-
-                    {/* Actions */}
-                    {isEditMode && (
-                      <td className="px-3 py-2">
-                        <button
-                          onClick={() =>
-                            handleDeleteRow(entry.id)
+                            );
                           }
-                          className={`p-1.5 rounded transition-colors ${
-                            isDark
-                              ? "text-zinc-500 hover:text-red-400 hover:bg-zinc-800"
-                              : "text-neutral-400 hover:text-red-600 hover:bg-neutral-100"
-                          }`}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+
+                          return (
+                            <div key={col.key} className="space-y-2">
+                              <label
+                                className={`text-xs font-medium ${
+                                  isDark ? "text-zinc-400" : "text-neutral-600"
+                                }`}
+                              >
+                                {col.label}
+                              </label>
+                              {isEditing ? (
+                                <div className="flex items-start gap-2">
+                                  <Textarea
+                                    value={editValue}
+                                    onChange={(e) => setEditValue(e.target.value)}
+                                    className={`text-xs min-h-[80px] rounded-xl ${
+                                      isDark
+                                        ? "bg-zinc-800 border-zinc-700"
+                                        : "bg-white border-neutral-300"
+                                    }`}
+                                    autoFocus
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" && e.ctrlKey) {
+                                        handleSaveEdit();
+                                      } else if (e.key === "Escape") {
+                                        handleCancelEdit();
+                                      }
+                                    }}
+                                  />
+                                  <div className="flex flex-col gap-1">
+                                    <Button
+                                      onClick={handleSaveEdit}
+                                      size="sm"
+                                      className="h-7 px-2 rounded-lg"
+                                    >
+                                      ✓
+                                    </Button>
+                                    <Button
+                                      onClick={handleCancelEdit}
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 px-2 rounded-lg"
+                                    >
+                                      ✕
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div
+                                  onClick={
+                                    isEditMode
+                                      ? () => handleStartEdit(entry.id, col.key, value)
+                                      : undefined
+                                  }
+                                  className={`text-xs rounded-xl px-3 py-2 min-h-[40px] whitespace-pre-wrap ${
+                                    isEditMode
+                                      ? isDark
+                                        ? "cursor-pointer hover:bg-zinc-800 text-zinc-300 bg-zinc-800/30"
+                                        : "cursor-pointer hover:bg-neutral-100 text-neutral-700 bg-neutral-50"
+                                      : isDark
+                                        ? "text-zinc-300 bg-zinc-800/50"
+                                        : "text-neutral-700 bg-neutral-50"
+                                  } ${
+                                    !value && (isDark ? "text-zinc-600" : "text-neutral-400")
+                                  }`}
+                                >
+                                  {value || (isEditMode ? "Click to edit" : "—")}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 
-      {/* Helper Text */}
-      <div
-        className={`text-xs ${isDark ? "text-zinc-500" : "text-neutral-500"} space-y-1`}
-      >
-        <p>
-          💡 <strong>Tips:</strong>
-        </p>
-        <ul className="list-disc list-inside space-y-0.5 ml-2">
-          <li>Click any cell to edit it inline</li>
-          <li>Press Ctrl+Enter to save, Escape to cancel</li>
-          <li>Use "Add Column" to create custom fields</li>
-          <li>
-            All changes are automatically saved to browser
-            storage
-          </li>
-        </ul>
-      </div>
     </div>
   );
 }

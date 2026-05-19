@@ -31,14 +31,16 @@ interface EmotionNode {
   totalPnL: number;
 }
 
-interface SelectedEmotion {
-  stage: Stage;
-  emotion: string;
+interface SelectedPath {
+  entry?: string;
+  inTrade?: string;
+  exit?: string;
+  postExit?: string;
 }
 
 export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplorerProps) {
   const [filter, setFilter] = useState<FilterType>('all');
-  const [selectedEmotion, setSelectedEmotion] = useState<SelectedEmotion | null>(null);
+  const [selectedPath, setSelectedPath] = useState<SelectedPath>({});
 
   // Filter trades based on win/loss
   const filteredTrades = useMemo(() => {
@@ -48,9 +50,36 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
     return closedTrades;
   }, [closedTrades, filter]);
 
+  // Apply cumulative pathway filtering
+  const pathFilteredTrades = useMemo(() => {
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return filteredTrades;
+
+    return filteredTrades.filter(trade => {
+      // Check all selected stages - trade must match ALL
+      if (selectedPath.entry) {
+        const emotion = getEmotionFieldFromTrade(trade, 'entry');
+        if (emotion !== selectedPath.entry) return false;
+      }
+      if (selectedPath.inTrade) {
+        const emotion = getEmotionFieldFromTrade(trade, 'inTrade');
+        if (emotion !== selectedPath.inTrade) return false;
+      }
+      if (selectedPath.exit) {
+        const emotion = getEmotionFieldFromTrade(trade, 'exit');
+        if (emotion !== selectedPath.exit) return false;
+      }
+      if (selectedPath.postExit) {
+        const emotion = getEmotionFieldFromTrade(trade, 'postExit');
+        if (emotion !== selectedPath.postExit) return false;
+      }
+      return true;
+    });
+  }, [filteredTrades, selectedPath]);
+
   // Calculate emotion distribution for each stage
-  const getEmotionData = (stage: Stage, conditionalTrades: Trade[] | null = null): EmotionNode[] => {
-    const tradesToAnalyze = conditionalTrades || filteredTrades;
+  const getEmotionData = (stage: Stage): EmotionNode[] => {
+    const tradesToAnalyze = pathFilteredTrades;
     const emotionMap: Record<string, { count: number; totalPnL: number }> = {};
 
     tradesToAnalyze.forEach(trade => {
@@ -65,7 +94,7 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
     });
 
     const total = Object.values(emotionMap).reduce((sum, e) => sum + e.count, 0);
-    
+
     return Object.entries(emotionMap)
       .map(([emotion, data]) => ({
         emotion,
@@ -77,85 +106,41 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
       .sort((a, b) => b.count - a.count);
   };
 
-  // Get conditional trades based on selected emotion
-  const getConditionalTrades = (
-    targetStage: Stage,
-    selectedStage: Stage,
-    selectedEmotionValue: string
-  ): Trade[] => {
-    if (!selectedEmotionValue) return filteredTrades;
+  const entryData = useMemo(() => getEmotionData('entry'), [pathFilteredTrades]);
+  const inTradeData = useMemo(() => getEmotionData('inTrade'), [pathFilteredTrades]);
+  const exitData = useMemo(() => getEmotionData('exit'), [pathFilteredTrades]);
+  const postExitData = useMemo(() => getEmotionData('postExit'), [pathFilteredTrades]);
 
-    // If same stage is selected, no filtering needed
-    if (targetStage === selectedStage) {
-      return filteredTrades.filter(trade => {
-        const emotion = getEmotionFieldFromTrade(trade, targetStage);
-        return emotion === selectedEmotionValue;
-      });
-    }
+  const handleEmotionClick = (stage: Stage, emotion: string) => {
+    setSelectedPath(prev => {
+      const currentSelection = prev[stage];
 
-    // For previous stages (source analysis)
-    const stages: Stage[] = ['entry', 'inTrade', 'exit', 'postExit'];
-    const selectedIndex = stages.indexOf(selectedStage);
-    const targetIndex = stages.indexOf(targetStage);
-
-    return filteredTrades.filter(trade => {
-      const targetEmotion = getEmotionFieldFromTrade(trade, targetStage);
-      const selectedEmotionInTrade = getEmotionFieldFromTrade(trade, selectedStage);
-      
-      if (targetIndex < selectedIndex) {
-        // Looking at previous stages - show where selected emotion came from
-        return selectedEmotionInTrade === selectedEmotionValue;
-      } else if (targetIndex > selectedIndex) {
-        // Looking at next stages - show where selected emotion leads to
-        return selectedEmotionInTrade === selectedEmotionValue;
+      if (currentSelection === emotion) {
+        // Clicking already-selected emotion: REMOVE that stage filter
+        const newPath = { ...prev };
+        delete newPath[stage];
+        return newPath;
+      } else {
+        // Clicking different emotion in same stage: REPLACE
+        // Clicking emotion in new stage: ADD
+        return { ...prev, [stage]: emotion };
       }
-      
-      return true;
     });
   };
 
-  const entryData = useMemo(() => {
-    const conditionalTrades = selectedEmotion ? getConditionalTrades('entry', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('entry', conditionalTrades);
-  }, [filteredTrades, selectedEmotion]);
-
-  const inTradeData = useMemo(() => {
-    const conditionalTrades = selectedEmotion ? getConditionalTrades('inTrade', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('inTrade', conditionalTrades);
-  }, [filteredTrades, selectedEmotion]);
-
-  const exitData = useMemo(() => {
-    const conditionalTrades = selectedEmotion ? getConditionalTrades('exit', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('exit', conditionalTrades);
-  }, [filteredTrades, selectedEmotion]);
-
-  const postExitData = useMemo(() => {
-    const conditionalTrades = selectedEmotion ? getConditionalTrades('postExit', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('postExit', conditionalTrades);
-  }, [filteredTrades, selectedEmotion]);
-
-  const handleEmotionClick = (stage: Stage, emotion: string) => {
-    if (selectedEmotion?.stage === stage && selectedEmotion?.emotion === emotion) {
-      // Deselect if clicking the same emotion
-      setSelectedEmotion(null);
-    } else {
-      setSelectedEmotion({ stage, emotion });
-    }
-  };
-
   const isEmotionSelected = (stage: Stage, emotion: string) => {
-    return selectedEmotion?.stage === stage && selectedEmotion?.emotion === emotion;
+    return selectedPath[stage] === emotion;
   };
 
   const isEmotionRelevant = (stage: Stage, emotion: string) => {
-    if (!selectedEmotion) return true;
-    
-    // Selected emotion is always relevant
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return true;
+
+    // Selected emotions are always relevant
     if (isEmotionSelected(stage, emotion)) return true;
 
-    // Check if this emotion appears in trades with the selected emotion
-    const conditionalTrades = getConditionalTrades(stage, selectedEmotion.stage, selectedEmotion.emotion);
-    return conditionalTrades.some(trade => {
+    // Check if this emotion appears in any trade that matches the current path filters
+    return pathFilteredTrades.some(trade => {
       const tradeEmotion = getEmotionFieldFromTrade(trade, stage);
       return tradeEmotion === emotion;
     });
@@ -197,21 +182,15 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
 
   // Get contextual subtitle for each stage based on selection
   const getStageSubtitle = (stage: Stage): string => {
-    if (!selectedEmotion) return 'Overall Distribution';
-    
-    const stages: Stage[] = ['entry', 'inTrade', 'exit', 'postExit'];
-    const selectedIndex = stages.indexOf(selectedEmotion.stage);
-    const currentIndex = stages.indexOf(stage);
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return 'Overall Distribution';
 
-    if (currentIndex === selectedIndex) {
-      return 'Current selected state';
-    } else if (currentIndex < selectedIndex) {
-      return 'Source of selected emotion';
-    } else if (currentIndex === selectedIndex + 1) {
-      return 'Next stage outcomes';
-    } else {
-      return 'Final outcomes';
+    const isSelected = selectedPath[stage] !== undefined;
+    if (isSelected) {
+      return 'Selected in pathway';
     }
+
+    return 'Conditional distribution';
   };
 
   // Get ranking emoji
@@ -233,61 +212,34 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
 
   const dominantPath = getDominantPath();
 
-  // Get insight summary when emotion is selected
+  // Get insight summary when pathway is selected
   const getInsightSummary = () => {
-    if (!selectedEmotion) return null;
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return null;
 
-    const stages: Stage[] = ['entry', 'inTrade', 'exit', 'postExit'];
-    const selectedIndex = stages.indexOf(selectedEmotion.stage);
+    // Build pathway description
+    const pathParts: string[] = [];
+    if (selectedPath.entry) pathParts.push(`Entry: ${selectedPath.entry}`);
+    if (selectedPath.inTrade) pathParts.push(`In-Trade: ${selectedPath.inTrade}`);
+    if (selectedPath.exit) pathParts.push(`Exit: ${selectedPath.exit}`);
+    if (selectedPath.postExit) pathParts.push(`Post-Exit: ${selectedPath.postExit}`);
 
-    let mostCommonPrevious = '-';
-    let mostCommonPreviousPercent = 0;
-    let mostCommonNext = '-';
-    let mostCommonNextPercent = 0;
-    let mostCommonFinal = '-';
-    let mostCommonFinalPercent = 0;
+    const pathDescription = pathParts.join(' → ');
+    const tradeCount = pathFilteredTrades.length;
 
-    // Get most common previous (if not at entry)
-    if (selectedIndex > 0) {
-      const prevStage = stages[selectedIndex - 1];
-      const prevData = [entryData, inTradeData, exitData, postExitData][selectedIndex - 1];
-      if (prevData.length > 0) {
-        mostCommonPrevious = prevData[0].emotion;
-        mostCommonPreviousPercent = prevData[0].percentage;
-      }
-    }
+    // Get average PnL for this pathway
+    const totalPnL = pathFilteredTrades.reduce((sum, t) => sum + calculatePnL(t), 0);
+    const avgPnL = tradeCount > 0 ? totalPnL / tradeCount : 0;
 
-    // Get most common next (if not at postExit)
-    if (selectedIndex < stages.length - 1) {
-      const nextStage = stages[selectedIndex + 1];
-      const nextData = [entryData, inTradeData, exitData, postExitData][selectedIndex + 1];
-      if (nextData.length > 0) {
-        mostCommonNext = nextData[0].emotion;
-        mostCommonNextPercent = nextData[0].percentage;
-      }
-    }
-
-    // Get most common final (always postExit)
-    if (selectedIndex < 3) {
-      if (postExitData.length > 0) {
-        mostCommonFinal = postExitData[0].emotion;
-        mostCommonFinalPercent = postExitData[0].percentage;
-      }
-    }
-
-    const stageName = selectedEmotion.stage === 'inTrade' 
-      ? 'In-Trade' 
-      : selectedEmotion.stage.charAt(0).toUpperCase() + selectedEmotion.stage.slice(1);
+    // Get win rate for this pathway
+    const wins = pathFilteredTrades.filter(t => calculatePnL(t) > 0).length;
+    const winRate = tradeCount > 0 ? (wins / tradeCount) * 100 : 0;
 
     return {
-      stageName,
-      mostCommonPrevious,
-      mostCommonPreviousPercent,
-      mostCommonNext,
-      mostCommonNextPercent,
-      mostCommonFinal,
-      mostCommonFinalPercent,
-      selectedIndex,
+      pathDescription,
+      tradeCount,
+      avgPnL,
+      winRate,
     };
   };
 
@@ -298,14 +250,14 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
     stage: Stage,
     data: EmotionNode[]
   ) => {
-    const isSelectedColumn = selectedEmotion?.stage === stage;
+    const hasSelectionInThisStage = selectedPath[stage] !== undefined;
     
     return (
       <div className={`flex-1 min-w-0 relative transition-all duration-300 ${
-        isSelectedColumn ? 'scale-[1.02]' : ''
+        hasSelectionInThisStage ? 'scale-[1.02]' : ''
       }`}>
         {/* Subtle column highlight for selected stage */}
-        {isSelectedColumn && (
+        {hasSelectionInThisStage && (
           <div className={`absolute -inset-2 rounded-xl ${
             isDark ? 'bg-blue-500/5' : 'bg-blue-500/5'
           } -z-10`} />
@@ -446,14 +398,14 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
       <CardContent className="p-6">
         {/* Header */}
         <div className="flex items-start justify-between mb-6">
-          <div>
+          <div className="flex-1">
             <h2 className={`text-xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
               Emotion Path Explorer
             </h2>
             <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'} mt-1`}>
-              {selectedEmotion 
-                ? `Showing conditional probabilities for "${selectedEmotion.emotion}" at ${selectedEmotion.stage === 'inTrade' ? 'in-trade' : selectedEmotion.stage} stage`
-                : 'Click any emotion to explore its pathways and relationships across trade stages'
+              {Object.keys(selectedPath).length > 0
+                ? 'Progressive pathway filtering — select emotions across stages to drill down into specific emotional sequences'
+                : 'Click emotions to build a progressive pathway filter across trade stages'
               }
             </p>
           </div>
@@ -505,27 +457,27 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
           </div>
         </div>
 
-        {/* Clear Selection Button */}
-        {selectedEmotion && (
+        {/* Clear All Filters Button */}
+        {Object.keys(selectedPath).length > 0 && (
           <div className="flex items-center justify-between mb-4">
             <button
-              onClick={() => setSelectedEmotion(null)}
-              className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
+              onClick={() => setSelectedPath({})}
+              className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${
                 isDark
-                  ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                  : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
+                  ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700'
+                  : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 border border-neutral-300'
               }`}
             >
-              Clear Selection
+              Clear All Filters
             </button>
             <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
-              Filtered Trades: {filteredTrades.length}
+              Matching Trades: {pathFilteredTrades.length}
             </span>
           </div>
         )}
 
         {/* Filtered Trades Context - when no selection */}
-        {!selectedEmotion && (
+        {Object.keys(selectedPath).length === 0 && (
           <div className="mb-4 flex items-center justify-between">
             <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
               Analyzing {filteredTrades.length} trade{filteredTrades.length !== 1 ? 's' : ''}
@@ -533,52 +485,48 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
           </div>
         )}
 
-        {/* Insight Summary - Compact version above grid */}
+        {/* Insight Summary - Pathway Performance */}
         {insightSummary && (
-          <div className={`mb-6 p-4 rounded-lg ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
-            <div className={`text-sm font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'} mb-3`}>
-              When <span className="capitalize text-blue-500">{selectedEmotion.emotion}</span> at <span className="text-blue-500">{insightSummary.stageName}</span>:
+          <div className={`mb-6 p-4 rounded-lg border ${
+            isDark ? 'bg-zinc-800/50 border-zinc-700' : 'bg-neutral-50 border-neutral-200'
+          }`}>
+            <div className={`text-xs uppercase tracking-wider font-semibold mb-2 ${
+              isDark ? 'text-zinc-400' : 'text-neutral-600'
+            }`}>
+              Pathway Performance
+            </div>
+            <div className={`text-sm font-medium ${isDark ? 'text-zinc-200' : 'text-neutral-900'} mb-3`}>
+              {insightSummary.pathDescription}
             </div>
             <div className="grid grid-cols-3 gap-4 text-xs">
-              {insightSummary.selectedIndex > 0 && (
-                <div>
-                  <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
-                    Most common previous:
-                  </div>
-                  <div className={`font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
-                    <span className="capitalize">{insightSummary.mostCommonPrevious}</span> 
-                    <span className={`ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
-                      ({insightSummary.mostCommonPreviousPercent.toFixed(1)}%)
-                    </span>
-                  </div>
+              <div>
+                <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
+                  Trades:
                 </div>
-              )}
-              {insightSummary.selectedIndex < 3 && (
-                <div>
-                  <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
-                    Most common next:
-                  </div>
-                  <div className={`font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
-                    <span className="capitalize">{insightSummary.mostCommonNext}</span>
-                    <span className={`ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
-                      ({insightSummary.mostCommonNextPercent.toFixed(1)}%)
-                    </span>
-                  </div>
+                <div className={`font-semibold text-base ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
+                  {insightSummary.tradeCount}
                 </div>
-              )}
-              {insightSummary.selectedIndex < 3 && (
-                <div>
-                  <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
-                    Most common final outcome:
-                  </div>
-                  <div className={`font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
-                    <span className="capitalize">{insightSummary.mostCommonFinal}</span>
-                    <span className={`ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
-                      ({insightSummary.mostCommonFinalPercent.toFixed(1)}%)
-                    </span>
-                  </div>
+              </div>
+              <div>
+                <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
+                  Win Rate:
                 </div>
-              )}
+                <div className={`font-semibold text-base ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
+                  {insightSummary.winRate.toFixed(1)}%
+                </div>
+              </div>
+              <div>
+                <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
+                  Avg P&L:
+                </div>
+                <div className={`font-semibold text-base ${
+                  insightSummary.avgPnL >= 0
+                    ? 'text-emerald-500'
+                    : 'text-red-500'
+                }`}>
+                  {formatIndianCurrency(insightSummary.avgPnL)}
+                </div>
+              </div>
             </div>
           </div>
         )}

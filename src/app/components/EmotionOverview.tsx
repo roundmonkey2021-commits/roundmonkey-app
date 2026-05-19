@@ -1,6 +1,8 @@
 import { useTheme } from "../hooks/useTheme";
 import { useTrades } from "../hooks/useTrades";
 import { useSettings } from "../hooks/useSettings";
+import { useTradingPhases } from "../hooks/useTradingPhases";
+import { useAuth } from "../contexts/AuthContext";
 import { Card, CardContent } from "./ui/card";
 import { useEmotionData, getEmotionFieldFromTrade } from "./emotion-overview/useEmotionData";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -15,15 +17,41 @@ import { EntryEmotionActivity } from "./emotion-overview/EntryEmotionActivity";
 import { InTradeEmotionActivity } from "./emotion-overview/InTradeEmotionActivity";
 import { ExitEmotionActivity } from "./emotion-overview/ExitEmotionActivity";
 import { PostExitEmotionActivity } from "./emotion-overview/PostExitEmotionActivity";
+import { EmotionDTEAnalytics } from "./emotion-overview/EmotionDTEAnalytics";
+import { EmotionMoneynessAnalytics } from "./emotion-overview/EmotionMoneynessAnalytics";
+import { EmotionTimingAnalytics } from "./emotion-overview/EmotionTimingAnalytics";
 import { Calendar, ChevronDown } from "lucide-react";
 import { calculatePnL } from "../utils/tradeCalculations";
 
 // Clean version - removed Sankey diagram component
 export function EmotionOverview() {
   const { theme } = useTheme();
-  const { trades } = useTrades();
+  const { user, loading, isReady } = useAuth();
+  const { trades, loadTrades } = useTrades();
   const { settings } = useSettings();
+  const { phases, loadPhases } = useTradingPhases();
+
+  // Load trades and phases when authenticated and session is ready
+  useEffect(() => {
+    if (!loading && user && isReady) {
+      loadTrades();
+      loadPhases();
+    }
+  }, [user, loading, isReady]);
   const isDark = theme === 'dark';
+
+  // Show loading state while settings are loading
+  if (!settings) {
+    return (
+      <div className={`min-h-screen ${isDark ? 'bg-black' : 'bg-neutral-50'}`}>
+        <div className="max-w-[1500px] mx-auto px-4 py-8">
+          <div className="text-center py-12">
+            <p className={isDark ? 'text-zinc-400' : 'text-neutral-600'}>Loading...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const [timeRange, setTimeRange] = useState<'allTime' | 'trend'>('allTime');
   const [showWeekPicker, setShowWeekPicker] = useState(false);
 
@@ -53,10 +81,10 @@ export function EmotionOverview() {
 
   // Initialize selected phases with all phases
   useMemo(() => {
-    if (settings.tradingPhases && selectedPhases.length === 0) {
-      setSelectedPhases(settings.tradingPhases.map(p => p.id));
+    if (phases && selectedPhases.length === 0) {
+      setSelectedPhases(phases.map(p => p.id));
     }
-  }, [settings.tradingPhases]);
+  }, [phases]);
 
   // Get range options based on granularity
   const getRangeOptions = () => {
@@ -89,8 +117,8 @@ export function EmotionOverview() {
   };
 
   const selectAllPhases = () => {
-    if (settings.tradingPhases) {
-      setSelectedPhases(settings.tradingPhases.map(p => p.id));
+    if (phases) {
+      setSelectedPhases(phases.map(p => p.id));
     }
   };
 
@@ -697,7 +725,93 @@ export function EmotionOverview() {
       const avgPointsLoss = lossTrades.length > 0
         ? lossTrades.reduce((sum, t) => sum + getPoints(t), 0) / lossTrades.length
         : 0;
-      
+
+      // Calculate lot size metrics (Entry phase only)
+      const lotSizeMetrics = phaseName === 'entry' ? {
+        avgLotSize: tradesWithEmotion.length > 0
+          ? tradesWithEmotion.reduce((sum, t) => sum + (t.lotSize || t.quantity || 0), 0) / tradesWithEmotion.length
+          : 0,
+        avgWinningLotSize: winTrades.length > 0
+          ? winTrades.reduce((sum, t) => sum + (t.lotSize || t.quantity || 0), 0) / winTrades.length
+          : 0,
+        avgLosingLotSize: lossTrades.length > 0
+          ? lossTrades.reduce((sum, t) => sum + (t.lotSize || t.quantity || 0), 0) / lossTrades.length
+          : 0,
+      } : {};
+
+      // Calculate hold time metrics (Entry and In-Trade phases only)
+      const calculateHoldTime = (trade: any): number | null => {
+        if (!trade.entryTime || !trade.exitTime) return null;
+
+        const entryDate = new Date(`${trade.timestamp.split('T')[0]}T${trade.entryTime}`);
+        const exitDate = trade.exitDate
+          ? new Date(`${trade.exitDate}T${trade.exitTime}`)
+          : new Date(`${trade.timestamp.split('T')[0]}T${trade.exitTime}`);
+
+        const diffMs = exitDate.getTime() - entryDate.getTime();
+        return diffMs / (1000 * 60); // Convert to minutes
+      };
+
+      const holdTimeMetrics = (phaseName === 'entry' || phaseName === 'inTrade') ? {
+        avgHoldTime: (() => {
+          const times = tradesWithEmotion.map(calculateHoldTime).filter((t): t is number => t !== null);
+          return times.length > 0 ? times.reduce((sum, t) => sum + t, 0) / times.length : undefined;
+        })(),
+        avgWinnerHoldTime: (() => {
+          const times = winTrades.map(calculateHoldTime).filter((t): t is number => t !== null);
+          return times.length > 0 ? times.reduce((sum, t) => sum + t, 0) / times.length : undefined;
+        })(),
+        avgLoserHoldTime: (() => {
+          const times = lossTrades.map(calculateHoldTime).filter((t): t is number => t !== null);
+          return times.length > 0 ? times.reduce((sum, t) => sum + t, 0) / times.length : undefined;
+        })(),
+      } : {};
+
+      // Calculate re-entry time metrics (Exit and Post-Exit phases only)
+      const calculateReEntryTime = (currentTrade: any): number | null => {
+        if (!currentTrade.exitTime) return null;
+
+        const exitDate = currentTrade.exitDate
+          ? new Date(`${currentTrade.exitDate}T${currentTrade.exitTime}`)
+          : new Date(`${currentTrade.timestamp.split('T')[0]}T${currentTrade.exitTime}`);
+
+        // Find next trade (intraday only - same day)
+        const exitDay = exitDate.toDateString();
+        const laterTrades = closedTrades
+          .filter(t => {
+            if (!t.entryTime) return false;
+            const entryDate = new Date(`${t.timestamp.split('T')[0]}T${t.entryTime}`);
+            return entryDate > exitDate && entryDate.toDateString() === exitDay;
+          })
+          .sort((a, b) => {
+            const aTime = new Date(`${a.timestamp.split('T')[0]}T${a.entryTime}`);
+            const bTime = new Date(`${b.timestamp.split('T')[0]}T${b.entryTime}`);
+            return aTime.getTime() - bTime.getTime();
+          });
+
+        if (laterTrades.length === 0) return null;
+
+        const nextTrade = laterTrades[0];
+        const nextEntryDate = new Date(`${nextTrade.timestamp.split('T')[0]}T${nextTrade.entryTime}`);
+        const diffMs = nextEntryDate.getTime() - exitDate.getTime();
+        return diffMs / (1000 * 60); // Convert to minutes
+      };
+
+      const reEntryMetrics = (phaseName === 'exit' || phaseName === 'postExit') ? {
+        avgReEntryTime: (() => {
+          const times = tradesWithEmotion.map(calculateReEntryTime).filter((t): t is number => t !== null);
+          return times.length > 0 ? times.reduce((sum, t) => sum + t, 0) / times.length : undefined;
+        })(),
+        avgReEntryAfterWin: (() => {
+          const times = winTrades.map(calculateReEntryTime).filter((t): t is number => t !== null);
+          return times.length > 0 ? times.reduce((sum, t) => sum + t, 0) / times.length : undefined;
+        })(),
+        avgReEntryAfterLoss: (() => {
+          const times = lossTrades.map(calculateReEntryTime).filter((t): t is number => t !== null);
+          return times.length > 0 ? times.reduce((sum, t) => sum + t, 0) / times.length : undefined;
+        })(),
+      } : {};
+
       return {
         emotion: emotionData.emotion,
         trades: emotionData.count,
@@ -708,7 +822,10 @@ export function EmotionOverview() {
         avgPointsLoss,
         avgWin,
         avgLoss,
-        avgPnL: emotionData.avgPnL
+        avgPnL: emotionData.avgPnL,
+        ...lotSizeMetrics,
+        ...holdTimeMetrics,
+        ...reEntryMetrics
       };
     });
   };
@@ -750,29 +867,28 @@ export function EmotionOverview() {
 
   return (
     <div className={`min-h-screen ${isDark ? 'bg-black' : 'bg-neutral-50'}`}>
-      <div className="container mx-auto p-6 space-y-6">
-        {/* Header with Time Filter */}
-        <div className="flex items-start justify-between gap-4">
+<div className="max-w-[1500px] mx-auto px-4 py-8">
+  <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h1 className={`text-3xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
+            <h1 className={`text-4xl font-bold tracking-tight ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
               Emotion Overview
             </h1>
-            <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'} mt-1`}>
-              Quick summary of your emotional behavior and its impact on performance
+            <p className={`mt-2 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+              Summary of your emotional behavior and its impact on performance
             </p>
           </div>
 
           {/* Controls Container */}
-          <div className="flex items-end gap-3 flex-wrap justify-end">
+          <div className="flex gap-3 flex-wrap items-end justify-end">
             {/* Phase Filter (visible in Trend mode) */}
-            {timeRange === 'trend' && settings.tradingPhases && settings.tradingPhases.length > 0 && (
+            {timeRange === 'trend' && phases && phases.length > 0 && (
               <div className="relative" ref={phaseDropdownRef}>
                 <label className={`text-xs font-medium mb-1.5 block ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Filter by Phase
                 </label>
                 <button
                   onClick={() => setShowPhaseDropdown(!showPhaseDropdown)}
-                  className={`min-w-[140px] px-3 py-2 rounded-md text-sm font-medium flex items-center justify-between gap-2 ${
+                  className={`min-w-[140px] px-3 py-2 rounded-x1 text-sm font-medium flex items-center justify-between gap-2 ${
                     isDark
                       ? 'bg-zinc-800 text-zinc-200 border-zinc-700 hover:bg-zinc-750'
                       : 'bg-white text-neutral-900 border-neutral-300 hover:bg-neutral-50'
@@ -781,7 +897,7 @@ export function EmotionOverview() {
                   <span className="truncate">
                     {selectedPhases.length === 0
                       ? 'No phases'
-                      : selectedPhases.length === settings.tradingPhases.length
+                      : selectedPhases.length === phases.length
                       ? 'All Phases'
                       : `${selectedPhases.length} selected`}
                   </span>
@@ -791,14 +907,14 @@ export function EmotionOverview() {
                 {/* Phase Dropdown */}
                 {showPhaseDropdown && (
                   <div
-                    className={`absolute right-0 mt-1 w-56 rounded-md shadow-lg z-50 border ${
+                    className={`absolute right-0 mt-1 w-56 rounded-x1 shadow-lg z-50 border ${
                       isDark
                         ? 'bg-zinc-800 border-zinc-700'
                         : 'bg-white border-neutral-200'
                     }`}
                   >
                     <div className="p-2">
-                      {settings.tradingPhases && settings.tradingPhases.length > 0 ? (
+                      {phases && phases.length > 0 ? (
                         <>
                           {/* Select All / Clear buttons */}
                           <div className="flex gap-2 mb-2 pb-2 border-b border-zinc-700">
@@ -825,7 +941,7 @@ export function EmotionOverview() {
                           </div>
 
                           {/* Phase checkboxes */}
-                          {settings.tradingPhases.map((phase) => (
+                          {phases.map((phase) => (
                             <label
                               key={phase.id}
                               className={`flex items-center gap-2 px-2 py-1.5 cursor-pointer rounded hover:bg-opacity-10 ${
@@ -866,7 +982,7 @@ export function EmotionOverview() {
                 <label className={`text-xs font-medium mb-1.5 block ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Granularity
                 </label>
-                <div className="flex rounded-md overflow-hidden border border-zinc-700">
+                <div className="flex rounded-x1 overflow-hidden border border-zinc-700">
                   {(['daily', 'weekly', 'monthly'] as const).map((gran) => (
                     <button
                       key={gran}
@@ -897,7 +1013,7 @@ export function EmotionOverview() {
                 <select
                   value={range}
                   onChange={(e) => setRange(e.target.value)}
-                  className={`px-4 py-2 rounded-md text-sm font-medium ${
+                  className={`h-10 px-4 rounded-xl text-sm font-medium ${
                     isDark
                       ? 'bg-zinc-800 text-zinc-200 border-zinc-700'
                       : 'bg-white text-neutral-900 border-neutral-300'
@@ -913,22 +1029,28 @@ export function EmotionOverview() {
             )}
 
             {/* Time Range Mode Selector (always visible) */}
-            <div>
-              <label className={`text-xs font-medium mb-1.5 block ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
-                Time Range
-              </label>
+             <div className="flex flex-col gap-2">
+                <label
+                  className={`text-xs font-medium mb-1.5 ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
+                >
+                  Time Range
+                </label>
               <select
-                value={timeRange}
-                onChange={(e) => setTimeRange(e.target.value as 'allTime' | 'trend')}
-                className={`px-4 py-2 rounded-md text-sm font-medium ${
-                  isDark
-                    ? 'bg-zinc-800 text-zinc-200 border-zinc-700'
-                    : 'bg-white text-neutral-900 border-neutral-300'
-                } border`}
-              >
-                <option value="allTime">All Time</option>
-                <option value="trend">Trend</option>
-              </select>
+                  value={timeRange}
+                  onChange={(e) =>
+                    setTimeRange(
+                      e.target.value as "allTime" | "trend",
+                    )
+                  }
+                  className={`px-4 py-2.5 rounded-xl text-[15px] font-semibold ${
+                    isDark
+                      ? "bg-zinc-800 text-zinc-200 border-zinc-700"
+                      : "bg-white text-neutral-900 border-neutral-300"
+                  } border`}
+                >
+                  <option value="allTime">All Time</option>
+                  <option value="trend">Trend</option>
+                </select>
             </div>
           </div>
         </div>
@@ -936,14 +1058,14 @@ export function EmotionOverview() {
         {/* Conditional Rendering based on timeRange */}
         {timeRange === 'trend' ? (
           /* Trend View */
-          <div className="space-y-6">
+         <div className="space-y-5">
             <EntryEmotionActivity
               trades={closedTrades}
               granularity={granularity}
               range={range}
               selectedPhases={selectedPhases}
               isDark={isDark}
-              emotionalStates={settings.emotionalStates}
+              emotionalStates={settings?.emotionalStates || []}
             />
             <InTradeEmotionActivity
               trades={closedTrades}
@@ -951,7 +1073,7 @@ export function EmotionOverview() {
               range={range}
               selectedPhases={selectedPhases}
               isDark={isDark}
-              emotionalStates={settings.emotionalStates}
+              emotionalStates={settings?.emotionalStates || []}
             />
             <ExitEmotionActivity
               trades={closedTrades}
@@ -959,7 +1081,7 @@ export function EmotionOverview() {
               range={range}
               selectedPhases={selectedPhases}
               isDark={isDark}
-              emotionalStates={settings.emotionalStates}
+              emotionalStates={settings?.emotionalStates || []}
             />
             <PostExitEmotionActivity
               trades={closedTrades}
@@ -967,14 +1089,30 @@ export function EmotionOverview() {
               range={range}
               selectedPhases={selectedPhases}
               isDark={isDark}
-              emotionalStates={settings.emotionalStates}
+              emotionalStates={settings?.emotionalStates || []}
             />
           </div>
         ) : (
           /* All Time View - New Phase-based Structure */
           <>
+            {/* Show empty state if no trades at all */}
+            {closedTrades.length === 0 && (
+              <Card className={isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}>
+                <CardContent className="flex flex-col items-center justify-center py-12">
+                  <div className="text-center space-y-3">
+                    <p className={`text-base font-medium ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                      No Closed Trades Yet
+                    </p>
+                    <p className={`text-sm ${isDark ? 'text-zinc-500' : 'text-neutral-500'} max-w-md`}>
+                      Start logging trades to see emotional behavior analytics and performance insights.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Show empty state if no emotion data */}
-            {!hasAnyEmotionData && (
+            {closedTrades.length > 0 && !hasAnyEmotionData && (
               <Card className={isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}>
                 <CardContent className="flex flex-col items-center justify-center py-12">
                   <div className="text-center space-y-3">
@@ -982,7 +1120,7 @@ export function EmotionOverview() {
                       No Emotion Data Found
                     </p>
                     <p className={`text-sm ${isDark ? 'text-zinc-500' : 'text-neutral-500'} max-w-md`}>
-                      You have {closedTrades.length} closed trade{closedTrades.length !== 1 ? 's' : ''}, but none have emotion data. 
+                      You have {closedTrades.length} closed trade{closedTrades.length !== 1 ? 's' : ''}, but none have emotion data.
                       Start adding emotions to your trades to unlock powerful behavioral insights.
                     </p>
                     <p className={`text-xs ${isDark ? 'text-zinc-600' : 'text-neutral-400'} mt-2`}>
@@ -994,21 +1132,11 @@ export function EmotionOverview() {
             )}
 
             {/* Phase-based Emotion Tables */}
-            {closedTrades.length > 0 && hasAnyEmotionData && (
-              <div className="space-y-6">
-                {/* Section Header */}
-                <div className="mb-6">
-                  <h2 className={`text-2xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'} mb-2`}>
-                    Emotion Impact on Performance
-                  </h2>
-                  <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
-                    How emotional states affect trade outcomes
-                  </p>
-                </div>
+{closedTrades.length > 0 && hasAnyEmotionData && (
+  <div className="space-y-6 pt-2">
 
                 <EmotionPhaseTable
                   phase="Entry"
-                  insight={entryInsight}
                   data={entryTableData}
                   isDark={isDark}
                   formatIndianCurrency={formatIndianCurrency}
@@ -1016,7 +1144,6 @@ export function EmotionOverview() {
 
                 <EmotionPhaseTable
                   phase="In-Trade"
-                  insight={inTradeInsight}
                   data={inTradeTableData}
                   isDark={isDark}
                   formatIndianCurrency={formatIndianCurrency}
@@ -1024,7 +1151,6 @@ export function EmotionOverview() {
 
                 <EmotionPhaseTable
                   phase="Exit"
-                  insight={exitInsight}
                   data={exitTableData}
                   isDark={isDark}
                   formatIndianCurrency={formatIndianCurrency}
@@ -1032,36 +1158,46 @@ export function EmotionOverview() {
 
                 <EmotionPhaseTable
                   phase="Post-Exit"
-                  insight={postExitInsight}
                   data={postExitTableData}
                   isDark={isDark}
                   formatIndianCurrency={formatIndianCurrency}
                 />
+
+                {/* Contextual Emotional Mapping */}
+                <EmotionDTEAnalytics trades={closedTrades} isDark={isDark} />
+                <EmotionMoneynessAnalytics trades={closedTrades} isDark={isDark} />
+                <EmotionTimingAnalytics trades={closedTrades} isDark={isDark} />
               </div>
             )}
 
             {/* Emotion Path Explorer Section */}
             {closedTrades.length > 0 && hasAnyEmotionData && (
-              <EmotionPathExplorer
-                closedTrades={closedTrades}
-                isDark={isDark}
-              />
+              <div className="mt-6">
+                <EmotionPathExplorer
+                  closedTrades={closedTrades}
+                  isDark={isDark}
+                />
+              </div>
             )}
 
             {/* Emotional Carryover Analysis Section */}
             {closedTrades.length > 0 && hasAnyEmotionData && (
-              <EmotionalCarryoverAnalysis
-                closedTrades={closedTrades}
-                isDark={isDark}
-              />
+              <div className="mt-6">
+                <EmotionalCarryoverAnalysis
+                  closedTrades={closedTrades}
+                  isDark={isDark}
+                />
+              </div>
             )}
 
             {/* Behavioral Insights from Notes Section */}
             {closedTrades.length > 0 && hasAnyEmotionData && (
-              <BehavioralInsightsFromNotes
-                closedTrades={closedTrades}
-                isDark={isDark}
-              />
+              <div className="mt-6">
+                <BehavioralInsightsFromNotes
+                  closedTrades={closedTrades}
+                  isDark={isDark}
+                />
+              </div>
             )}
           </>
         )}

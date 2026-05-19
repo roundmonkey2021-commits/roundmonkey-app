@@ -3,7 +3,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { TradingPhase, generatePhaseId } from "../../hooks/useSettings";
+import { TradingPhase, generatePhaseId } from "../../hooks/useTradingPhases";
 import { X, Plus } from "lucide-react";
 import { useSettings } from "../../hooks/useSettings";
 

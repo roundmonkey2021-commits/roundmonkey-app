@@ -1,16 +1,28 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import { TradeJournal } from "./components/TradeJournal";
-import { TradeJournalPreview } from "./components/TradeJournalPreview";
 import { TradeHistory } from "./components/TradeHistory";
 import { Settings } from "./components/Settings";
 import { PerformanceMetrics } from "./components/PerformanceMetrics";
 import { EmotionOverview } from "./components/EmotionOverview";
+import { SetupOverview } from "./components/SetupOverview";
 import { RoutineTracker } from "./components/RoutineTracker";
 import { DailyJournal } from "./components/DailyJournal";
 import { DisciplineOverview } from "./components/DisciplineOverview";
 import { Layout } from "./components/Layout";
+import { Login } from "./components/Login";
+import ResetPassword from "./components/ResetPassword";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+
 
 export const router = createBrowserRouter([
+  {
+    path: "/login",
+    element: <Login />,
+  },
+  {
+  path: "/reset-password",
+  element: <ResetPassword />,
+},
   {
     path: "/",
     element: <Navigate to="/dashboard/performance-metrics" replace />,
@@ -18,73 +30,91 @@ export const router = createBrowserRouter([
   {
     path: "/dashboard/performance-metrics",
     element: (
-      <Layout>
-        <PerformanceMetrics />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <PerformanceMetrics />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {
     path: "/dashboard/emotion-overview",
     element: (
-      <Layout>
-        <EmotionOverview />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <EmotionOverview />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {
     path: "/dashboard/discipline-overview",
     element: (
-      <Layout>
-        <DisciplineOverview />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <DisciplineOverview />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/dashboard/setup-overview",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <SetupOverview />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {
     path: "/routines",
     element: (
-      <Layout>
-        <RoutineTracker />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <RoutineTracker />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {
     path: "/daily-journal",
     element: (
-      <Layout>
-        <DailyJournal />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <DailyJournal />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {
     path: "/journal",
     element: (
-      <Layout>
-        <TradeJournal />
-      </Layout>
-    ),
-  },
-  {
-    path: "/journal-preview",
-    element: (
-      <Layout>
-        <TradeJournalPreview />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <TradeJournal />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {
     path: "/history",
     element: (
-      <Layout>
-        <TradeHistory />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <TradeHistory />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {
     path: "/settings",
     element: (
-      <Layout>
-        <Settings />
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <Settings />
+        </Layout>
+      </ProtectedRoute>
     ),
   },
   {

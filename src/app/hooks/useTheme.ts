@@ -1,10 +1,27 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export function useTheme() {
-  // Always return light mode, but keep hooks for consistency
-  const [isDark] = useState<boolean>(false);
-  const theme = 'light';
-  const toggleTheme = () => {}; // No-op function for compatibility
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('theme');
+    return (saved === 'dark' || saved === 'light') ? saved : 'dark';
+  });
+
+  const isDark = theme === 'dark';
+
+  useEffect(() => {
+    localStorage.setItem('theme', theme);
+
+    // Apply theme to document root
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
+  };
 
   return { isDark, toggleTheme, theme };
 }

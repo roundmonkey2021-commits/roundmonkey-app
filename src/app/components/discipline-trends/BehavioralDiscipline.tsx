@@ -1,5 +1,5 @@
 import { Card, CardContent } from "../ui/card";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, BarChart, Bar } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, BarChart, Bar, Cell } from "recharts";
 import { Trade } from "../../hooks/useTrades";
 import { useDisciplineTrendData, hasCompletePlan } from "./useDisciplineTrendData";
 import { calculatePnL } from "../../utils/tradeCalculations";
@@ -46,8 +46,7 @@ export function BehavioralDiscipline({ trades, granularity, range, selectedPhase
   let dailyLossData: any[] = [];
 
   if (granularity === 'daily') {
-    // DAILY VIEW: Show ONLY breach days as spikes
-    const allDates = new Set<string>();
+    // DAILY VIEW: Show ALL trading days with actual loss values and breach severity
     const plannedTrades = trades.filter(t =>
       hasCompletePlan(t) &&
       (selectedPhases.length === 0 || selectedPhases.includes(t.phaseId))
@@ -67,24 +66,45 @@ export function BehavioralDiscipline({ trades, granularity, range, selectedPhase
       }
     });
 
-    // Filter by range and create breach data
-    Object.entries(dailyPnL).forEach(([date, data]) => {
+    // Get all dates and apply range filter
+    const allDates = Object.keys(dailyPnL).sort();
+    let filteredDates = allDates;
+
+    // Apply range filter based on the 'range' parameter
+    if (range !== 'All Time') {
+      const rangeNumber = parseInt(range.replace(/[^0-9]/g, ''));
+      if (!isNaN(rangeNumber)) {
+        filteredDates = allDates.slice(-rangeNumber);
+      }
+    }
+
+    // Create datapoint for EVERY trading day
+    filteredDates.forEach(date => {
+      const data = dailyPnL[date];
+      const dailyLossAmount = data.loss < 0 ? Math.abs(data.loss) : 0;
+      const dailyPnLValue = data.loss;
       const isBreach = data.loss < 0 && Math.abs(data.loss) > maxDailyLoss;
 
-      if (isBreach) {
-        dailyLossData.push({
-          date,
-          breachValue: 1,
-          dailyLoss: Math.abs(data.loss),
-          maxLoss: maxDailyLoss,
-          tradeCount: data.tradeCount,
-          isBreach: true,
-        });
+      // Calculate breach severity as a normalized value
+      // For visualization: 0-1 scale where 1 = max allowed loss
+      // Breaches go beyond 1 (e.g., 1.5 = 150% of max loss)
+      let breachSeverity = 0;
+      if (dailyLossAmount > 0) {
+        breachSeverity = dailyLossAmount / maxDailyLoss;
       }
+
+      dailyLossData.push({
+        date,
+        breachSeverity: Number(breachSeverity.toFixed(2)),
+        dailyLoss: dailyLossAmount,
+        dailyPnL: dailyPnLValue,
+        maxLoss: maxDailyLoss,
+        tradeCount: data.tradeCount,
+        isBreach,
+      });
     });
 
-    // Sort by date
-    dailyLossData.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    // Already sorted by date from filteredDates
 
   } else {
     // WEEKLY/MONTHLY VIEW: Show breach percentage
@@ -123,35 +143,91 @@ export function BehavioralDiscipline({ trades, granularity, range, selectedPhase
 
   const maxTradesThreshold = maxTradesPerDay;
 
-  // Custom tooltip for Daily Loss breach spikes
+  // Custom tooltip for Daily Loss discipline
   const DailyLossTooltip = ({ active, payload }: any) => {
     if (!active || !payload || !payload.length) return null;
 
     const data = payload[0].payload;
 
-    if (granularity === 'daily' && data.isBreach) {
+    if (granularity === 'daily') {
+      const statusColor = data.isBreach
+        ? (isDark ? 'text-red-400' : 'text-red-600')
+        : data.dailyPnL >= 0
+          ? (isDark ? 'text-emerald-400' : 'text-emerald-600')
+          : (isDark ? 'text-orange-400' : 'text-orange-600');
+
+      const statusText = data.isBreach
+        ? 'Breach'
+        : data.dailyPnL >= 0
+          ? 'Profit Day'
+          : 'Loss Within Limit';
+
       return (
         <div
           className={`p-3 rounded-md shadow-lg border ${
             isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-neutral-200'
           }`}
-          style={{ minWidth: '180px' }}
+          style={{ minWidth: '200px' }}
         >
           <p className={`text-xs font-semibold mb-2 ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
-            {data.date}
+            {new Date(data.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
           </p>
-          <p className={`text-sm font-medium mb-1 ${isDark ? 'text-red-400' : 'text-red-600'}`}>
-            Breach: Yes
+          <p className={`text-sm font-medium mb-2 ${statusColor}`}>
+            Status: {statusText}
           </p>
-          <p className={`text-xs ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-            Daily Loss: ₹{data.dailyLoss.toFixed(2)}
-          </p>
-          <p className={`text-xs ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-            Max Allowed: ₹{data.maxLoss.toFixed(2)}
-          </p>
-          <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
-            Trades: {data.tradeCount}
-          </p>
+
+          <div className="space-y-1">
+            <div className="flex justify-between gap-4">
+              <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                Daily P&L:
+              </span>
+              <span className={`text-xs font-medium ${data.dailyPnL >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                {data.dailyPnL >= 0 ? '+' : ''}₹{data.dailyPnL.toFixed(0)}
+              </span>
+            </div>
+
+            {data.dailyLoss > 0 && (
+              <>
+                <div className="flex justify-between gap-4">
+                  <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                    Loss Amount:
+                  </span>
+                  <span className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                    ₹{data.dailyLoss.toFixed(0)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-4">
+                  <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                    Max Allowed:
+                  </span>
+                  <span className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                    ₹{data.maxLoss.toFixed(0)}
+                  </span>
+                </div>
+
+                {data.isBreach && (
+                  <div className="flex justify-between gap-4">
+                    <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                      Breach Severity:
+                    </span>
+                    <span className={`text-xs font-medium ${isDark ? 'text-red-400' : 'text-red-600'}`}>
+                      {((data.breachSeverity - 1) * 100).toFixed(0)}% over
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="flex justify-between gap-4 pt-1 mt-1 border-t border-zinc-700/50">
+              <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                Trades:
+              </span>
+              <span className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                {data.tradeCount}
+              </span>
+            </div>
+          </div>
         </div>
       );
     } else if (granularity !== 'daily') {
@@ -255,33 +331,64 @@ export function BehavioralDiscipline({ trades, granularity, range, selectedPhase
               Daily Loss Discipline
             </h3>
             <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
-              {granularity === 'daily' ? 'Days with loss breach (spikes)' : '% days with loss breach'}
+              {granularity === 'daily' ? 'Daily loss severity (1.0 = max limit)' : '% days with loss breach'}
             </p>
           </div>
 
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               {granularity === 'daily' ? (
-                <BarChart data={dailyLossData} barCategoryGap="20%">
+                <BarChart data={dailyLossData} barCategoryGap="15%">
                   <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#3f3f46' : '#e5e7eb'} />
                   <XAxis
                     dataKey="date"
+                    tickFormatter={(val) => new Date(val).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
                     tick={{ fill: isDark ? '#a1a1aa' : '#6b7280', fontSize: 11 }}
                     stroke={isDark ? '#52525b' : '#d1d5db'}
                   />
                   <YAxis
-                    domain={[0, 1]}
+                    domain={[0, 'auto']}
                     tick={{ fill: isDark ? '#a1a1aa' : '#6b7280', fontSize: 11 }}
                     stroke={isDark ? '#52525b' : '#d1d5db'}
-                    hide
+                    tickFormatter={(val) => val.toFixed(1)}
+                    label={{
+                      value: 'Severity',
+                      angle: -90,
+                      position: 'insideLeft',
+                      style: { fill: isDark ? '#a1a1aa' : '#6b7280', fontSize: 11 }
+                    }}
                   />
                   <Tooltip content={<DailyLossTooltip />} />
-                  <Bar
-                    dataKey="breachValue"
-                    fill="#DC2626"
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={4}
+                  <ReferenceLine
+                    y={1.0}
+                    stroke={isDark ? '#F97316' : '#EA580C'}
+                    strokeDasharray="5 5"
+                    strokeWidth={1.5}
+                    label={{
+                      value: 'Max Loss',
+                      position: 'right',
+                      fill: isDark ? '#F97316' : '#EA580C',
+                      fontSize: 10
+                    }}
                   />
+                  <Bar
+                    dataKey="breachSeverity"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={12}
+                  >
+                    {dailyLossData.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={
+                          entry.isBreach
+                            ? '#DC2626'
+                            : entry.breachSeverity > 0
+                              ? (entry.breachSeverity >= 0.8 ? '#F97316' : '#10B981')
+                              : '#10B981'
+                        }
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               ) : (
                 <LineChart data={dailyLossData}>

@@ -25,6 +25,7 @@ interface CSVValidationDialogProps {
   result: CSVValidationResult;
   title: string;
   isDark?: boolean;
+  isLoading?: boolean;
 }
 
 export function CSVValidationDialog({
@@ -33,7 +34,8 @@ export function CSVValidationDialog({
   onConfirm,
   result,
   title,
-  isDark = false
+  isDark = false,
+  isLoading = false
 }: CSVValidationDialogProps) {
   const hasErrors = result.errors.length > 0;
   const hasWarnings = result.warnings.length > 0;
@@ -180,15 +182,19 @@ export function CSVValidationDialog({
         </div>
 
         <DialogFooter className="mt-6">
-          <Button onClick={onClose} variant="outline">
+          <Button onClick={onClose} variant="outline" disabled={isLoading}>
             Cancel
           </Button>
           <Button
             onClick={onConfirm}
-            disabled={!canImport}
-            className={!canImport ? 'opacity-50 cursor-not-allowed' : ''}
+            disabled={!canImport || isLoading}
+            className={(!canImport || isLoading) ? 'opacity-50 cursor-not-allowed' : ''}
           >
-            {hasWarnings ? `Import ${result.validRowCount} Valid Rows` : 'Import All'}
+            {isLoading
+              ? 'Importing...'
+              : hasWarnings
+                ? `Import ${result.validRowCount} Valid Rows`
+                : 'Import All'}
           </Button>
         </DialogFooter>
       </DialogContent>

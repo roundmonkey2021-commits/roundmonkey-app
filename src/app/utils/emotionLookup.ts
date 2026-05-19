@@ -11,37 +11,18 @@
  * - Supporting analytics and insights
  */
 
-export interface EmotionEntry {
-  id: string;
-  type: string;
-  coreEmotion: string;
-  underlyingEmotions: string;
-  internalDialogue: string;
-  typicalSigns: string;
-  appearsWhen: string;
-  diagnosticTest: string;
-  correctiveActions: string;
-  permission: string;
-  category?: 'red' | 'amber' | 'green' | '';
-  [key: string]: string; // For custom columns
-}
+import { usePsychologySettings } from '../hooks/usePsychologySettings';
+import type { PsychologyEntry as EmotionEntry, Phase } from '../hooks/usePsychologySettings';
 
-type Phase = 'entry' | 'inTrade' | 'exit' | 'postExit';
+export type { EmotionEntry, Phase };
 
 /**
- * Load emotion data from localStorage for a specific phase
+ * Load emotion data for a specific phase from the psychology hook
  */
 export function loadEmotionData(phase: Phase): EmotionEntry[] {
-  try {
-    const stored = localStorage.getItem(`psychologySettings_${phase}`);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      return parsed.entries || [];
-    }
-  } catch (error) {
-    console.error(`Error loading emotion data for ${phase}:`, error);
-  }
-  return [];
+  // Get entries from the hook store
+  const entries = usePsychologySettings.getState().getEntriesByPhase(phase);
+  return entries;
 }
 
 /**

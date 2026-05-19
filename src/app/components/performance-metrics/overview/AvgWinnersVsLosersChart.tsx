@@ -109,7 +109,7 @@ export function AvgWinnersVsLosersChart({ trades, isDark }: AvgWinnersVsLosersCh
     return (
       <Card className={isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}>
         <CardHeader>
-          <CardTitle className={isDark ? 'text-zinc-100' : 'text-neutral-900'}>
+<CardTitle className={`text-lg font-semibold leading-none ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
             Avg Winners vs Avg Losers
           </CardTitle>
         </CardHeader>
@@ -123,13 +123,19 @@ export function AvgWinnersVsLosersChart({ trades, isDark }: AvgWinnersVsLosersCh
   }
 
   return (
-    <Card className={`${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'} h-[450px] flex flex-col`}>
-      <CardHeader>
-        <CardTitle className={isDark ? 'text-zinc-100' : 'text-neutral-900'}>
-          Avg Winners vs Avg Losers
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
+    <Card className={`rounded-2xl border shadow-sm h-[450px] flex flex-col ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}`}>
+<CardHeader className="pt-6 pb-5">
+  <div className="pt-2">
+    <CardTitle
+      className={`text-lg font-semibold leading-none ${
+        isDark ? 'text-zinc-100' : 'text-neutral-900'
+      }`}
+    >
+      Avg Winners vs Avg Losers
+    </CardTitle>
+  </div>
+</CardHeader>
+<CardContent className="pt-0">
         <div className="h-[370px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart 
@@ -143,16 +149,17 @@ export function AvgWinnersVsLosersChart({ trades, isDark }: AvgWinnersVsLosersCh
                 vertical={false}
                 opacity={0.25}
               />
-              <XAxis 
-                dataKey="category" 
-                stroke={isDark ? '#71717a' : '#737373'}
+              <XAxis
+                dataKey="category"
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '12px' }}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
-              <YAxis 
-                stroke={isDark ? '#71717a' : '#737373'}
+              <YAxis
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '10px' }}
                 tickFormatter={formatAxisCurrency}
-                opacity={0.6}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
               <Tooltip content={<CustomTooltip />} />
               

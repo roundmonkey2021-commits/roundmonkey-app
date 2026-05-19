@@ -299,16 +299,16 @@ export function AvgWinnersVsLosersDistributionChart({ trades, isDark, onClose }:
   };
 
   return (
-    <Card className={`${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'} h-[450px] flex flex-col`}>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex-1">
-            <CardTitle className={isDark ? 'text-zinc-100' : 'text-neutral-900'}>
+    <Card className={`rounded-2xl border shadow-sm h-[450px] flex flex-col ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}`}>
+      <CardHeader className="pt-6 pb-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex-1 pt-1">
+            <CardTitle className={`text-lg font-semibold leading-none ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
               {getChartTitle()}
             </CardTitle>
             
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
             {/* Phase Filter */}
             {availablePhases.length > 0 && (
               <PhaseFilter
@@ -319,28 +319,40 @@ export function AvgWinnersVsLosersDistributionChart({ trades, isDark, onClose }:
               />
             )}
             
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap items-center">
               <Button
-                variant={timeFrame === 'days' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setTimeFrame('days')}
-              >
-                Daily
-              </Button>
+  size="sm"
+  onClick={() => setTimeFrame("days")}
+  className={`h-9 px-4 rounded-xl text-xs font-medium ${
+    timeFrame === "days"
+      ? "bg-black text-white hover:bg-neutral-800"
+      : "bg-white text-black border border-neutral-300 hover:bg-neutral-100"
+  }`}
+>
+  Daily
+</Button>
               <Button
-                variant={timeFrame === 'weeks' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setTimeFrame('weeks')}
-              >
-                Weekly
-              </Button>
+  size="sm"
+  onClick={() => setTimeFrame("weeks")}
+  className={`h-9 px-4 rounded-xl text-xs font-medium ${
+    timeFrame === "weeks"
+      ? "bg-black text-white hover:bg-neutral-800"
+      : "bg-white text-black border border-neutral-300 hover:bg-neutral-100"
+  }`}
+>
+  Weekly
+</Button>
               <Button
-                variant={timeFrame === 'months' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setTimeFrame('months')}
-              >
-                Monthly
-              </Button>
+  size="sm"
+  onClick={() => setTimeFrame("months")}
+  className={`h-9 px-4 rounded-xl text-xs font-medium ${
+    timeFrame === "months"
+      ? "bg-black text-white hover:bg-neutral-800"
+      : "bg-white text-black border border-neutral-300 hover:bg-neutral-100"
+  }`}
+>
+  Monthly
+</Button>
             </div>
             {onClose && (
               <Button
@@ -355,7 +367,7 @@ export function AvgWinnersVsLosersDistributionChart({ trades, isDark, onClose }:
           </div>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-0 -mt-1">
         <div className="h-[370px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart 
@@ -368,19 +380,20 @@ export function AvgWinnersVsLosersDistributionChart({ trades, isDark, onClose }:
                 stroke={isDark ? '#27272a' : '#e5e5e5'}
                 vertical={false}
               />
-              <XAxis 
-                dataKey="date" 
-                stroke={isDark ? '#71717a' : '#737373'}
+              <XAxis
+                dataKey="date"
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '11px' }}
                 angle={-45}
                 textAnchor="end"
                 height={80}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
-              <YAxis 
-                stroke={isDark ? '#71717a' : '#737373'}
+              <YAxis
+                stroke={isDark ? '#a1a1aa' : '#737373'}
                 style={{ fontSize: '10px' }}
                 tickFormatter={formatAxisCurrency}
-                opacity={0.6}
+                tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
               <Tooltip content={<CustomTooltip />} />
               

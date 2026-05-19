@@ -225,18 +225,18 @@ export function AvgPointsPerLotChart({ trades, isDark, timeFrame, sharedHoverInd
           }}
         >
           <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#27272a' : '#e5e5e5'} opacity={0.4} />
-          <XAxis 
-            dataKey="period" 
-            stroke={isDark ? '#71717a' : '#737373'}
+          <XAxis
+            dataKey="period"
+            stroke={isDark ? '#a1a1aa' : '#737373'}
             style={{ fontSize: '10px' }}
             interval={calculateXAxisInterval(chartData.length, timeFrame)}
-            opacity={0.6}
+            tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
           />
-          <YAxis 
-            stroke={isDark ? '#71717a' : '#737373'}
+          <YAxis
+            stroke={isDark ? '#a1a1aa' : '#737373'}
             style={{ fontSize: '10px' }}
             width={70}
-            opacity={0.6}
+            tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
           />
           <Tooltip 
             content={<CustomTooltip />}

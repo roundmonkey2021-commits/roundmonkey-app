@@ -1,8 +1,9 @@
 import { useTheme } from "../hooks/useTheme";
 import { useTrades } from "../hooks/useTrades";
+import { useAuth } from "../contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip, LineChart, Line, XAxis, YAxis, CartesianGrid, BarChart, Bar, ReferenceLine, ComposedChart, LabelList } from "recharts";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Button } from "./ui/button";
 import { calculatePnL } from "../utils/tradeCalculations";
 import { PerformanceMetricsOverview } from "./PerformanceMetricsOverview";
@@ -11,7 +12,15 @@ import { getUniquePhases, filterTradesByPhases } from "../utils/phaseUtils";
 export function PerformanceMetrics() {
   // Performance metrics with financial statistics and charts
   const { theme } = useTheme();
-  const { trades } = useTrades();
+  const { user, loading, isReady } = useAuth();
+  const { trades, loadTrades } = useTrades();
+
+  // Load trades when authenticated and session is ready
+  useEffect(() => {
+    if (!loading && user && isReady) {
+      loadTrades();
+    }
+  }, [user, loading, isReady]);
   const isDark = theme === 'dark';
   const [equityPnlTimeFrame, setEquityPnlTimeFrame] = useState<'trades' | 'daily' | 'weekly' | 'monthly'>('trades');
   const [isDetailedAnalysisOpen, setIsDetailedAnalysisOpen] = useState(false);
@@ -511,19 +520,33 @@ export function PerformanceMetrics() {
 
   return (
     <div className={`min-h-screen ${isDark ? 'bg-black' : 'bg-neutral-50'}`}>
-      <div className="container mx-auto p-6 space-y-6 max-w-7xl">
+      <div className="max-w-[1500px] mx-auto px-4 py-8">
         {/* Header */}
-        <div>
-          <h1 className={`text-3xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
-            Performance Metrics
-          </h1>
-          <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'} mt-1`}>
-            Comprehensive analysis of your trading performance
-          </p>
-        </div>
+{/* Header */}
+{/* Header */}
+<div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <h1
+      className={`text-4xl font-bold tracking-tight ${
+        isDark ? 'text-zinc-100' : 'text-neutral-900'
+      }`}
+    >
+      Performance Metrics
+    </h1>
+
+    <p
+      className={`mt-2 ${
+        isDark ? 'text-zinc-400' : 'text-neutral-500'
+      }`}
+    >
+      Comprehensive analysis of your trading performance
+    </p>
+  </div>
+</div>
 
         {/* Content */}
-        <div>
+<div className="space-y-8">
+
           <PerformanceMetricsOverview
             closedTrades={closedTrades}
             isDark={isDark}

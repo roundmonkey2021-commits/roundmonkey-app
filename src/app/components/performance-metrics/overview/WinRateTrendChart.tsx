@@ -116,23 +116,33 @@ export function WinRateTrendChart({ trades, isDark }: WinRateTrendChartProps) {
   };
 
   return (
-    <Card className={`${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'} h-[450px] flex flex-col`}>
+    <Card
+  className={`rounded-2xl border shadow-sm h-[450px] flex flex-col ${
+    isDark
+      ? 'bg-zinc-900 border-zinc-800'
+      : 'bg-white border-neutral-200'
+  }`}
+>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <CardTitle className={isDark ? 'text-zinc-100' : 'text-neutral-900'}>
+            <CardTitle
+  className={`text-lg font-semibold ${
+    isDark ? 'text-zinc-100' : 'text-neutral-900'
+  }`}
+>
               Win Rate Trend
             </CardTitle>
-            <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-neutral-500'} mt-1`}>
+            <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-500'} mt-1`}>
               Win percentage over time
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap items-center">
             <Button
               variant={timeFrame === 'days' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setTimeFrame('days')}
-              className="text-xs"
+              className="h-9 px-4 rounded-xl text-xs font-medium"
             >
               Daily
             </Button>
@@ -140,7 +150,7 @@ export function WinRateTrendChart({ trades, isDark }: WinRateTrendChartProps) {
               variant={timeFrame === 'weeks' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setTimeFrame('weeks')}
-              className="text-xs"
+              className="h-9 px-4 rounded-xl text-xs font-medium"
             >
               Weekly
             </Button>
@@ -148,7 +158,7 @@ export function WinRateTrendChart({ trades, isDark }: WinRateTrendChartProps) {
               variant={timeFrame === 'months' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setTimeFrame('months')}
-              className="text-xs"
+              className="h-9 px-4 rounded-xl text-xs font-medium"
             >
               Monthly
             </Button>
@@ -169,19 +179,20 @@ export function WinRateTrendChart({ trades, isDark }: WinRateTrendChartProps) {
                     stroke={isDark ? '#27272a' : '#e5e5e5'}
                     vertical={false}
                   />
-                  <XAxis 
-                    dataKey="period" 
-                    stroke={isDark ? '#71717a' : '#737373'}
+                  <XAxis
+                    dataKey="period"
+                    stroke={isDark ? '#a1a1aa' : '#737373'}
                     style={{ fontSize: '11px' }}
                     interval={getXAxisInterval()}
+                    tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
                   />
-                  <YAxis 
-                    stroke={isDark ? '#71717a' : '#737373'}
+                  <YAxis
+                    stroke={isDark ? '#a1a1aa' : '#737373'}
                     style={{ fontSize: '10px' }}
                     domain={[0, 100]}
                     ticks={[0, 25, 50, 75, 100]}
                     tickFormatter={(value) => `${value}%`}
-                    opacity={0.6}
+                    tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
                   />
                   <Tooltip 
                     contentStyle={{

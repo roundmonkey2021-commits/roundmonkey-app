@@ -57,7 +57,7 @@ export function PhaseFilter({ phases, selectedPhases, onSelectionChange, isDark 
       {/* Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`px-4 py-2 text-xs font-medium rounded-md border transition-colors flex items-center gap-2 ${
+        className={`h-9 px-4 rounded-xl text-xs font-medium border transition-colors flex items-center gap-2 ${
           isDark
             ? 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:bg-zinc-800'
             : 'bg-white text-neutral-900 border-neutral-300 hover:bg-neutral-50'
@@ -65,7 +65,7 @@ export function PhaseFilter({ phases, selectedPhases, onSelectionChange, isDark 
       >
         <span>Phases</span>
         {someSelected && (
-          <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+          <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
             isDark ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'
           }`}>
             {selectedPhases.length}
@@ -77,7 +77,7 @@ export function PhaseFilter({ phases, selectedPhases, onSelectionChange, isDark 
       {/* Dropdown Menu */}
       {isOpen && (
         <div
-          className={`absolute top-full right-0 mt-2 w-80 rounded-lg border shadow-lg z-50 ${
+          className={`absolute top-full left-0 mt-2 w-80 rounded-lg border shadow-lg z-50 ${
             isDark
               ? 'bg-zinc-900 border-zinc-700'
               : 'bg-white border-neutral-300'

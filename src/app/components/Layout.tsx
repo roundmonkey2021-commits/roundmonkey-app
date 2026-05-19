@@ -5,6 +5,7 @@ import { Button } from "./ui/button";
 import { Toaster } from "./ui/sonner";
 import { useSettings } from "../hooks/useSettings";
 import { useRoutines } from "../hooks/useRoutines";
+import { useAuth } from "../contexts/AuthContext";
 
 interface LayoutProps {
   children: ReactNode;
@@ -12,20 +13,23 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { user, loading, isReady } = useAuth();
   const loadSettings = useSettings((state) => state.loadSettings);
   const loadRoutines = useRoutines((state) => state.loadRoutines);
 
-  // Load settings and routines on app startup
+  // Load settings and routines only after user is authenticated and session is ready
   useEffect(() => {
-    loadSettings();
-    loadRoutines();
-  }, [loadSettings, loadRoutines]);
+    if (!loading && user && isReady) {
+      loadSettings();
+      loadRoutines();
+    }
+  }, [user, loading, isReady, loadSettings, loadRoutines]);
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-full overflow-hidden">
       {/* Toast Notifications */}
       <Toaster />
-      
+
       {/* Mobile Menu Button */}
       <Button
         variant="ghost"
@@ -49,16 +53,14 @@ export function Layout({ children }: LayoutProps) {
       )}
 
       {/* Sidebar */}
-      <Sidebar 
-        isOpen={isMobileMenuOpen} 
-        onClose={() => setIsMobileMenuOpen(false)} 
+      <Sidebar
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
       />
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto w-full">
-        <div className="min-h-full">
-          {children}
-        </div>
+      <main className="flex-1 overflow-auto w-full">
+        {children}
       </main>
     </div>
   );

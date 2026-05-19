@@ -1,7 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Trade } from "../../hooks/useTrades";
-import { PsychologyTag } from "../../hooks/useSettings";
+import { PsychologyTag } from "../../hooks/usePsychologySettings";
 import { ChevronDown } from "lucide-react";
 
 interface InTradeEmotionActivityProps {
@@ -201,14 +201,14 @@ export function InTradeEmotionActivity({
   const granularityLabel = granularity.charAt(0).toUpperCase() + granularity.slice(1);
 
   return (
-    <div className={`rounded-lg border p-6 ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'}`}>
+    <div className={`rounded-2xl border shadow-sm p-5 ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}>
       <div className="mb-6">
         <div className="flex items-start justify-between gap-4 mb-2">
           <div>
-            <h2 className={`text-lg font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
+            <h2 className={`text-base font-semibold tracking-tight ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
               In-Trade Emotion Activity — {granularityLabel}
             </h2>
-            <p className={`text-xs mt-1 ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>
+            <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>
               Number of trades over time grouped by In-Trade emotion
             </p>
           </div>
@@ -217,7 +217,7 @@ export function InTradeEmotionActivity({
             <div className="relative" ref={emotionDropdownRef}>
               <button
                 onClick={() => setShowEmotionDropdown(!showEmotionDropdown)}
-                className={`min-w-[160px] px-3 py-2 rounded-md text-sm font-medium flex items-center justify-between gap-2 ${
+                className={`min-w-[160px] px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-between gap-2 ${
                   isDark
                     ? 'bg-zinc-800 text-zinc-200 border-zinc-700 hover:bg-zinc-750'
                     : 'bg-white text-neutral-900 border-neutral-300 hover:bg-neutral-50'
@@ -235,7 +235,7 @@ export function InTradeEmotionActivity({
 
               {showEmotionDropdown && (
                 <div
-                  className={`absolute right-0 mt-1 w-64 rounded-md shadow-lg z-50 border max-h-96 overflow-y-auto ${
+                  className={`absolute right-0 mt-1 w-64 rounded-xl shadow-lg z-50 border max-h-96 overflow-y-auto ${
                     isDark
                       ? 'bg-zinc-800 border-zinc-700'
                       : 'bg-white border-neutral-200'
@@ -349,7 +349,7 @@ export function InTradeEmotionActivity({
         <div className="flex items-center justify-center h-[350px]">
           <div className="text-center">
             <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>No data available</p>
-            <p className={`text-xs mt-1 ${isDark ? 'text-zinc-500' : 'text-neutral-400'}`}>
+            <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-zinc-500' : 'text-neutral-400'}`}>
               Adjust your filters or add in-trade emotions to trades
             </p>
           </div>

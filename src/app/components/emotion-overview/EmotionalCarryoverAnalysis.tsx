@@ -31,9 +31,11 @@ interface EmotionNode {
   totalPnL: number;
 }
 
-interface SelectedEmotion {
-  stage: CarryoverStage;
-  emotion: string;
+interface SelectedPath {
+  exitN?: string;
+  postExitN?: string;
+  entryN1?: string;
+  inTradeN1?: string;
 }
 
 interface TransitionPair {
@@ -42,7 +44,7 @@ interface TransitionPair {
 }
 
 export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCarryoverAnalysisProps) {
-  const [selectedEmotion, setSelectedEmotion] = useState<SelectedEmotion | null>(null);
+  const [selectedPath, setSelectedPath] = useState<SelectedPath>({});
 
   // Build within-day transition pairs
   const transitionPairs = useMemo((): TransitionPair[] => {
@@ -78,9 +80,36 @@ export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCa
     return pairs;
   }, [closedTrades]);
 
+  // Apply cumulative pathway filtering
+  const pathFilteredPairs = useMemo(() => {
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return transitionPairs;
+
+    return transitionPairs.filter(pair => {
+      // Check all selected stages - pair must match ALL
+      if (selectedPath.exitN) {
+        const emotion = getEmotionFieldFromTrade(pair.tradeN, 'exit');
+        if (emotion !== selectedPath.exitN) return false;
+      }
+      if (selectedPath.postExitN) {
+        const emotion = getEmotionFieldFromTrade(pair.tradeN, 'postExit');
+        if (emotion !== selectedPath.postExitN) return false;
+      }
+      if (selectedPath.entryN1) {
+        const emotion = getEmotionFieldFromTrade(pair.tradeN1, 'entry');
+        if (emotion !== selectedPath.entryN1) return false;
+      }
+      if (selectedPath.inTradeN1) {
+        const emotion = getEmotionFieldFromTrade(pair.tradeN1, 'inTrade');
+        if (emotion !== selectedPath.inTradeN1) return false;
+      }
+      return true;
+    });
+  }, [transitionPairs, selectedPath]);
+
   // Get emotion data for a specific stage
-  const getEmotionData = (stage: CarryoverStage, conditionalPairs: TransitionPair[] | null = null): EmotionNode[] => {
-    const pairsToAnalyze = conditionalPairs || transitionPairs;
+  const getEmotionData = (stage: CarryoverStage): EmotionNode[] => {
+    const pairsToAnalyze = pathFilteredPairs;
     const emotionMap: Record<string, { count: number; totalPnL: number }> = {};
 
     pairsToAnalyze.forEach(pair => {
@@ -125,93 +154,41 @@ export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCa
       .sort((a, b) => b.count - a.count);
   };
 
-  // Get conditional pairs based on selected emotion
-  const getConditionalPairs = (
-    targetStage: CarryoverStage,
-    selectedStage: CarryoverStage,
-    selectedEmotionValue: string
-  ): TransitionPair[] => {
-    if (!selectedEmotionValue) return transitionPairs;
+  const exitNData = useMemo(() => getEmotionData('exitN'), [pathFilteredPairs]);
+  const postExitNData = useMemo(() => getEmotionData('postExitN'), [pathFilteredPairs]);
+  const entryN1Data = useMemo(() => getEmotionData('entryN1'), [pathFilteredPairs]);
+  const inTradeN1Data = useMemo(() => getEmotionData('inTradeN1'), [pathFilteredPairs]);
 
-    return transitionPairs.filter(pair => {
-      let targetEmotion: string | null = null;
-      let selectedEmotionInPair: string | null = null;
+  const handleEmotionClick = (stage: CarryoverStage, emotion: string) => {
+    setSelectedPath(prev => {
+      const currentSelection = prev[stage];
 
-      // Get target emotion
-      switch (targetStage) {
-        case 'exitN':
-          targetEmotion = getEmotionFieldFromTrade(pair.tradeN, 'exit');
-          break;
-        case 'postExitN':
-          targetEmotion = getEmotionFieldFromTrade(pair.tradeN, 'postExit');
-          break;
-        case 'entryN1':
-          targetEmotion = getEmotionFieldFromTrade(pair.tradeN1, 'entry');
-          break;
-        case 'inTradeN1':
-          targetEmotion = getEmotionFieldFromTrade(pair.tradeN1, 'inTrade');
-          break;
+      if (currentSelection === emotion) {
+        // Clicking already-selected emotion: REMOVE that stage filter
+        const newPath = { ...prev };
+        delete newPath[stage];
+        return newPath;
+      } else {
+        // Clicking different emotion in same stage: REPLACE
+        // Clicking emotion in new stage: ADD
+        return { ...prev, [stage]: emotion };
       }
-
-      // Get selected emotion from pair
-      switch (selectedStage) {
-        case 'exitN':
-          selectedEmotionInPair = getEmotionFieldFromTrade(pair.tradeN, 'exit');
-          break;
-        case 'postExitN':
-          selectedEmotionInPair = getEmotionFieldFromTrade(pair.tradeN, 'postExit');
-          break;
-        case 'entryN1':
-          selectedEmotionInPair = getEmotionFieldFromTrade(pair.tradeN1, 'entry');
-          break;
-        case 'inTradeN1':
-          selectedEmotionInPair = getEmotionFieldFromTrade(pair.tradeN1, 'inTrade');
-          break;
-      }
-
-      return selectedEmotionInPair === selectedEmotionValue;
     });
   };
 
-  const exitNData = useMemo(() => {
-    const conditionalPairs = selectedEmotion ? getConditionalPairs('exitN', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('exitN', conditionalPairs);
-  }, [transitionPairs, selectedEmotion]);
-
-  const postExitNData = useMemo(() => {
-    const conditionalPairs = selectedEmotion ? getConditionalPairs('postExitN', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('postExitN', conditionalPairs);
-  }, [transitionPairs, selectedEmotion]);
-
-  const entryN1Data = useMemo(() => {
-    const conditionalPairs = selectedEmotion ? getConditionalPairs('entryN1', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('entryN1', conditionalPairs);
-  }, [transitionPairs, selectedEmotion]);
-
-  const inTradeN1Data = useMemo(() => {
-    const conditionalPairs = selectedEmotion ? getConditionalPairs('inTradeN1', selectedEmotion.stage, selectedEmotion.emotion) : null;
-    return getEmotionData('inTradeN1', conditionalPairs);
-  }, [transitionPairs, selectedEmotion]);
-
-  const handleEmotionClick = (stage: CarryoverStage, emotion: string) => {
-    if (selectedEmotion?.stage === stage && selectedEmotion?.emotion === emotion) {
-      setSelectedEmotion(null);
-    } else {
-      setSelectedEmotion({ stage, emotion });
-    }
-  };
-
   const isEmotionSelected = (stage: CarryoverStage, emotion: string) => {
-    return selectedEmotion?.stage === stage && selectedEmotion?.emotion === emotion;
+    return selectedPath[stage] === emotion;
   };
 
   const isEmotionRelevant = (stage: CarryoverStage, emotion: string) => {
-    if (!selectedEmotion) return true;
-    
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return true;
+
+    // Selected emotions are always relevant
     if (isEmotionSelected(stage, emotion)) return true;
 
-    const conditionalPairs = getConditionalPairs(stage, selectedEmotion.stage, selectedEmotion.emotion);
-    return conditionalPairs.some(pair => {
+    // Check if this emotion appears in any pair that matches the current path filters
+    return pathFilteredPairs.some(pair => {
       let tradeEmotion: string | null = null;
       switch (stage) {
         case 'exitN':
@@ -265,21 +242,15 @@ export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCa
   };
 
   const getStageSubtitle = (stage: CarryoverStage): string => {
-    if (!selectedEmotion) return 'Overall Distribution';
-    
-    const stages: CarryoverStage[] = ['exitN', 'postExitN', 'entryN1', 'inTradeN1'];
-    const selectedIndex = stages.indexOf(selectedEmotion.stage);
-    const currentIndex = stages.indexOf(stage);
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return 'Overall Distribution';
 
-    if (currentIndex === selectedIndex) {
-      return 'Current selected state';
-    } else if (currentIndex < selectedIndex) {
-      return 'Previous trade outcomes';
-    } else if (currentIndex === selectedIndex + 1) {
-      return 'Next stage in sequence';
-    } else {
-      return 'Subsequent outcomes';
+    const isSelected = selectedPath[stage] !== undefined;
+    if (isSelected) {
+      return 'Selected in pathway';
     }
+
+    return 'Conditional distribution';
   };
 
   const getRankingEmoji = (index: number): string => {
@@ -300,44 +271,39 @@ export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCa
   const dominantPath = getDominantPath();
 
   const getInsightSummary = () => {
-    if (!selectedEmotion) return null;
+    const hasPathFilter = Object.keys(selectedPath).length > 0;
+    if (!hasPathFilter) return null;
 
-    const stages: CarryoverStage[] = ['exitN', 'postExitN', 'entryN1', 'inTradeN1'];
-    const selectedIndex = stages.indexOf(selectedEmotion.stage);
-
-    let mostCommonNextEntry = '-';
-    let mostCommonNextEntryPercent = 0;
-    let mostCommonNextBehavior = '-';
-    let mostCommonNextBehaviorPercent = 0;
-
-    // Get most common next trade entry (always entryN1)
-    if (selectedIndex < 2 && entryN1Data.length > 0) {
-      mostCommonNextEntry = entryN1Data[0].emotion;
-      mostCommonNextEntryPercent = entryN1Data[0].percentage;
-    }
-
-    // Get most common next trade behavior (always inTradeN1)
-    if (selectedIndex < 3 && inTradeN1Data.length > 0) {
-      mostCommonNextBehavior = inTradeN1Data[0].emotion;
-      mostCommonNextBehaviorPercent = inTradeN1Data[0].percentage;
-    }
-
+    // Build pathway description
     const stageLabels: Record<CarryoverStage, string> = {
-      'exitN': 'Exit (Trade N)',
-      'postExitN': 'Post-Exit (Trade N)',
-      'entryN1': 'Entry (Next Trade)',
-      'inTradeN1': 'In-Trade (Next Trade)'
+      'exitN': 'Exit (N)',
+      'postExitN': 'Post-Exit (N)',
+      'entryN1': 'Entry (N+1)',
+      'inTradeN1': 'In-Trade (N+1)'
     };
 
-    const stageName = stageLabels[selectedEmotion.stage];
+    const pathParts: string[] = [];
+    if (selectedPath.exitN) pathParts.push(`${stageLabels.exitN}: ${selectedPath.exitN}`);
+    if (selectedPath.postExitN) pathParts.push(`${stageLabels.postExitN}: ${selectedPath.postExitN}`);
+    if (selectedPath.entryN1) pathParts.push(`${stageLabels.entryN1}: ${selectedPath.entryN1}`);
+    if (selectedPath.inTradeN1) pathParts.push(`${stageLabels.inTradeN1}: ${selectedPath.inTradeN1}`);
+
+    const pathDescription = pathParts.join(' → ');
+    const transitionCount = pathFilteredPairs.length;
+
+    // Get average PnL for next trade (N+1) in this pathway
+    const totalPnL = pathFilteredPairs.reduce((sum, pair) => sum + (pair.tradeN1.pnl || 0), 0);
+    const avgPnL = transitionCount > 0 ? totalPnL / transitionCount : 0;
+
+    // Get win rate for next trade (N+1)
+    const wins = pathFilteredPairs.filter(pair => (pair.tradeN1.pnl || 0) > 0).length;
+    const winRate = transitionCount > 0 ? (wins / transitionCount) * 100 : 0;
 
     return {
-      stageName,
-      mostCommonNextEntry,
-      mostCommonNextEntryPercent,
-      mostCommonNextBehavior,
-      mostCommonNextBehaviorPercent,
-      selectedIndex,
+      pathDescription,
+      transitionCount,
+      avgPnL,
+      winRate,
     };
   };
 
@@ -348,14 +314,14 @@ export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCa
     stage: CarryoverStage,
     data: EmotionNode[]
   ) => {
-    const isSelectedColumn = selectedEmotion?.stage === stage;
+    const hasSelectionInThisStage = selectedPath[stage] !== undefined;
     
     return (
       <div className={`flex-1 min-w-0 relative transition-all duration-300 ${
-        isSelectedColumn ? 'scale-[1.02]' : ''
+        hasSelectionInThisStage ? 'scale-[1.02]' : ''
       }`}>
         {/* Subtle column highlight for selected stage */}
-        {isSelectedColumn && (
+        {hasSelectionInThisStage && (
           <div className={`absolute -inset-2 rounded-xl ${
             isDark ? 'bg-blue-500/5' : 'bg-blue-500/5'
           } -z-10`} />
@@ -500,14 +466,14 @@ export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCa
       <CardContent className="p-6">
         {/* Header */}
         <div className="flex items-start justify-between mb-6">
-          <div>
+          <div className="flex-1">
             <h2 className={`text-xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
               Emotional Carryover Analysis
             </h2>
             <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'} mt-1`}>
-              {selectedEmotion 
-                ? `Showing how emotions influence the next trade within the same day`
-                : 'Click any emotion to explore how it carries over to your next trade'
+              {Object.keys(selectedPath).length > 0
+                ? 'Progressive pathway filtering — track how emotional states cascade from one trade to the next'
+                : 'Click emotions to build a progressive carryover pathway within the same trading day'
               }
             </p>
             <div className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'} mt-2 space-y-0.5`}>
@@ -517,55 +483,67 @@ export function EmotionalCarryoverAnalysis({ closedTrades, isDark }: EmotionalCa
           </div>
         </div>
 
-        {/* Clear Selection Button */}
-        {selectedEmotion && (
-          <div className="mb-4">
+        {/* Clear All Filters Button */}
+        {Object.keys(selectedPath).length > 0 && (
+          <div className="flex items-center justify-between mb-4">
             <button
-              onClick={() => setSelectedEmotion(null)}
-              className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
+              onClick={() => setSelectedPath({})}
+              className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${
                 isDark
-                  ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                  : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
+                  ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700'
+                  : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 border border-neutral-300'
               }`}
             >
-              Clear Selection
+              Clear All Filters
             </button>
+            <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
+              Matching Transitions: {pathFilteredPairs.length}
+            </span>
           </div>
         )}
 
-        {/* Insight Summary */}
+        {/* Insight Summary - Pathway Performance */}
         {insightSummary && (
-          <div className={`mb-6 p-4 rounded-lg ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
-            <div className={`text-sm font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'} mb-3`}>
-              After <span className="capitalize text-blue-500">{selectedEmotion.emotion}</span> at <span className="text-blue-500">{insightSummary.stageName}</span>:
+          <div className={`mb-6 p-4 rounded-lg border ${
+            isDark ? 'bg-zinc-800/50 border-zinc-700' : 'bg-neutral-50 border-neutral-200'
+          }`}>
+            <div className={`text-xs uppercase tracking-wider font-semibold mb-2 ${
+              isDark ? 'text-zinc-400' : 'text-neutral-600'
+            }`}>
+              Carryover Pathway Performance
             </div>
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              {insightSummary.selectedIndex < 2 && (
-                <div>
-                  <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
-                    Next trade most common entry:
-                  </div>
-                  <div className={`font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
-                    <span className="capitalize">{insightSummary.mostCommonNextEntry}</span> 
-                    <span className={`ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
-                      ({insightSummary.mostCommonNextEntryPercent.toFixed(1)}%)
-                    </span>
-                  </div>
+            <div className={`text-sm font-medium ${isDark ? 'text-zinc-200' : 'text-neutral-900'} mb-3`}>
+              {insightSummary.pathDescription}
+            </div>
+            <div className="grid grid-cols-3 gap-4 text-xs">
+              <div>
+                <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
+                  Transitions:
                 </div>
-              )}
-              {insightSummary.selectedIndex < 3 && (
-                <div>
-                  <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
-                    Next trade behavior:
-                  </div>
-                  <div className={`font-semibold ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
-                    <span className="capitalize">{insightSummary.mostCommonNextBehavior}</span>
-                    <span className={`ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
-                      ({insightSummary.mostCommonNextBehaviorPercent.toFixed(1)}%)
-                    </span>
-                  </div>
+                <div className={`font-semibold text-base ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
+                  {insightSummary.transitionCount}
                 </div>
-              )}
+              </div>
+              <div>
+                <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
+                  Next Trade Win Rate:
+                </div>
+                <div className={`font-semibold text-base ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
+                  {insightSummary.winRate.toFixed(1)}%
+                </div>
+              </div>
+              <div>
+                <div className={`${isDark ? 'text-zinc-400' : 'text-neutral-600'} mb-1`}>
+                  Next Trade Avg P&L:
+                </div>
+                <div className={`font-semibold text-base ${
+                  insightSummary.avgPnL >= 0
+                    ? 'text-emerald-500'
+                    : 'text-red-500'
+                }`}>
+                  {formatIndianCurrency(insightSummary.avgPnL)}
+                </div>
+              </div>
             </div>
           </div>
         )}
