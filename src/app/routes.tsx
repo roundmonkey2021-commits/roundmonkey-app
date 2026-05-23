@@ -121,8 +121,8 @@ export const router = createBrowserRouter([
     path: "/analytics",
     element: <Navigate to="/dashboard/performance-metrics" replace />,
   },
-  {
-    path: "*",
-    element: <Navigate to="/dashboard/performance-metrics" replace />,
-  },
+{
+  path: "*",
+  element: <Navigate to="/login" replace />,
+}
 ]);
