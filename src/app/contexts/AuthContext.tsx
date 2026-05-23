@@ -70,9 +70,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadUserProfile = async (userId: string) => {
     const profile = await fetchUserProfile(userId);
-    if (profile) {
-      setUser(profile);
-    }
+if (profile) {
+  setUser(prev => ({
+    ...prev!,
+    ...profile
+  }));
+}
   };
 
   const refreshProfile = async () => {
@@ -85,15 +88,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Check for existing session
     supabase.auth.getSession().then(async ({ data: { session }, error }) => {
       console.log('AuthContext - Initial session check:', session ? 'exists' : 'null', error || '');
-      if (session?.user) {
-        console.log('AuthContext - User found:', session.user.email);
-        await loadUserProfile(session.user.id);
-        // Mark as ready after a short delay to ensure session is fully propagated
-        setTimeout(() => {
-          console.log('AuthContext - Marking as ready');
-          setIsReady(true);
-        }, 500);
-      } else {
+if (session?.user) {
+  console.log('AuthContext - User found:', session.user.email);
+
+  // Immediate lightweight user setup
+  setUser({
+    id: session.user.id,
+    email: session.user.email || '',
+    displayName:
+      session.user.user_metadata?.display_name ||
+      session.user.user_metadata?.full_name ||
+      session.user.email?.split('@')[0] ||
+      'Trader',
+    fullName: session.user.user_metadata?.full_name || null,
+    avatarUrl: null,
+    phoneNumber: null,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+
+  // App becomes ready immediately
+  setIsReady(true);
+
+  // Background profile fetch (non-blocking)
+  void loadUserProfile(session.user.id);
+}
+      else {
         console.log('AuthContext - No session found');
         setIsReady(true);
       }
@@ -103,15 +122,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log('AuthContext - Auth state change:', event, session ? 'session exists' : 'no session');
-      if (session?.user) {
-        console.log('AuthContext - Setting user:', session.user.email);
-        await loadUserProfile(session.user.id);
-        // Mark as ready after session is established
-        setTimeout(() => {
-          console.log('AuthContext - Marking as ready after state change');
-          setIsReady(true);
-        }, 500);
-      } else {
+if (session?.user) {
+  console.log('AuthContext - Setting user:', session.user.email);
+
+  // Immediate lightweight user
+  setUser(prev => prev || {
+    id: session.user.id,
+    email: session.user.email || '',
+    displayName:
+      session.user.user_metadata?.display_name ||
+      session.user.user_metadata?.full_name ||
+      session.user.email?.split('@')[0] ||
+      'Trader',
+    fullName: session.user.user_metadata?.full_name || null,
+    avatarUrl: null,
+    phoneNumber: null,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+
+  // App ready immediately
+  setIsReady(true);
+
+  // Background profile fetch
+  void loadUserProfile(session.user.id);
+}
+      else {
         console.log('AuthContext - Clearing user');
         setUser(null);
         setIsReady(true);
