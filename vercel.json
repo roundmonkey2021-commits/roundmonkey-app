@@ -1,6 +1,24 @@
 {
   "routes": [
-    { "src": "^/assets/(.*)", "dest": "/assets/$1" },
-    { "src": "^/(.*)", "dest": "/index.html" }
+    {
+      "src": "^/favicon.ico$",
+      "dest": "/favicon.ico"
+    },
+    {
+      "src": "^/apple-touch-icon.png$",
+      "dest": "/apple-touch-icon.png"
+    },
+    {
+      "src": "^/site.webmanifest$",
+      "dest": "/site.webmanifest"
+    },
+    {
+      "src": "^/assets/(.*)",
+      "dest": "/assets/$1"
+    },
+    {
+      "src": "^/(.*)",
+      "dest": "/index.html"
+    }
   ]
 }
