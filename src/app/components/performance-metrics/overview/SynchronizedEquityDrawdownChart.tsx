@@ -391,7 +391,7 @@ export function SynchronizedEquityDrawdownChart({ trades, isDark, timeFrame, onS
             <div className="h-[360px]">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
-                  data={chartData}
+                  data={chartData.filter((d, i, arr) => d.label != null && arr.findIndex(x => x.label === d.label) === i)}
                   margin={{ top: 10, right: 30, left: 10, bottom: 5 }}
                   syncId="performanceCharts"
                   onMouseMove={(e: any) => {

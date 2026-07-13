@@ -15,6 +15,9 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  ZoomIn,
+  ZoomOut,
+  X as XIcon,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -98,10 +101,11 @@ export function TradeHistory() {
   const [sortOrder, setSortOrder] = useState<
     "asc" | "desc" | null
   >(null);
-  // State for image modal
-  const [viewingImage, setViewingImage] = useState<
-    string | null
-  >(null);
+  // Lightbox state
+  const [lightbox, setLightbox] = useState<{ images: { url: string; label: string }[]; index: number } | null>(null);
+  const [lbZoom, setLbZoom] = useState(1);
+  const [lbPan, setLbPan] = useState({ x: 0, y: 0 });
+  const lbDragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
   // State for CSV validation
   const [showTradeValidation, setShowTradeValidation] =
     useState(false);
@@ -113,6 +117,24 @@ export function TradeHistory() {
   // State for operation loading states
   const [isImporting, setIsImporting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+
+  // Reset zoom when lightbox image changes
+  useEffect(() => { setLbZoom(1); setLbPan({ x: 0, y: 0 }); }, [lightbox?.index]);
+
+  // Keyboard navigation for lightbox
+  useEffect(() => {
+    if (!lightbox) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightbox(null);
+      else if (e.key === "ArrowLeft") setLightbox(prev => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null);
+      else if (e.key === "ArrowRight") setLightbox(prev => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null);
+      else if (e.key === "+" || e.key === "=") setLbZoom(z => Math.min(z + 0.5, 5));
+      else if (e.key === "-") setLbZoom(z => { const next = Math.max(z - 0.5, 1); if (next === 1) setLbPan({ x: 0, y: 0 }); return next; });
+      else if (e.key === "0") { setLbZoom(1); setLbPan({ x: 0, y: 0 }); }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [lightbox]);
 
   // Function to sort trades by entry date and time
   const sortTradesByDateTime = (tradesToSort: Trade[]) => {
@@ -456,6 +478,7 @@ export function TradeHistory() {
       "expiryDate",
       "symbolPrice",
       // Trade entry
+      "tradeBasedOn",
       "action",
       "quantity",
       "lotSize",
@@ -495,6 +518,11 @@ export function TradeHistory() {
       "allowedLotSize",
       // Other
       "setup",
+
+      "symbolChart",
+      "giftNiftyChart",
+      "callChart",
+      "putChart",
       "totalInvested",
       "notes",
     ];
@@ -508,7 +536,7 @@ export function TradeHistory() {
         trade.timestamp,
         tradeNumberMap.get(trade.id) || "",
         // Trade context
-        formatDate(trade.timestamp),
+        trade.timestamp?.split("T")[0] || "",
         trade.entryTime || "",
         trade.exitDate || "",
         trade.exitTime || "",
@@ -521,6 +549,7 @@ export function TradeHistory() {
         trade.expiryDate,
         trade.symbolPrice || "",
         // Trade entry
+        trade.tradeBasedOn || "",
         trade.action,
         trade.quantity,
         trade.lotSize || "",
@@ -562,6 +591,11 @@ export function TradeHistory() {
         trade.allowedLotSize || "",
         // Other
         trade.setup || "",
+
+        trade.symbolChart || "",
+        trade.giftNiftyChart || "",
+        trade.callChart || "",
+        trade.putChart || "",
         trade.totalInvested || "",
         trade.notes || "",
       ].map((val) => {
@@ -880,6 +914,7 @@ export function TradeHistory() {
                 | "put") || "call",
             strikePrice: parseFloat(row.strikePrice) || 0,
             expiryDate: parseDate(row.expiryDate), // Parse and normalize expiry date
+            tradeBasedOn: row.tradeBasedOn || "",
             action:
               (row.action?.toLowerCase() as "buy" | "sell") ||
               "buy",
@@ -935,6 +970,10 @@ export function TradeHistory() {
             allowedLotSize: parseNumber(row.allowedLotSize),
             setup: row.setup || "",
             totalInvested: parseNumber(row.totalInvested),
+            symbolChart: row.symbolChart || "",
+            giftNiftyChart: row.giftNiftyChart || "",
+            callChart: row.callChart || "",
+            putChart: row.putChart || "",
             notes: row.notes || "",
           };
 
@@ -1082,7 +1121,7 @@ export function TradeHistory() {
                     <span
                       className={`${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-blue-400"
                       }`}
                     >
@@ -1102,7 +1141,7 @@ export function TradeHistory() {
                     <span
                       className={`${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-blue-400"
                       }`}
                     >
@@ -1324,7 +1363,7 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
@@ -1346,7 +1385,7 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
@@ -1366,7 +1405,7 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
@@ -1386,7 +1425,7 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
@@ -1410,17 +1449,19 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
                   Entry Order Type:
                 </span>
-<p
-  className={`text-sm font-medium capitalize ${
-    isDark ? "text-zinc-100" : "text-neutral-900"
-  }`}
->
+                <p
+                  className={`text-sm font-medium capitalize ${
+                    isDark
+                      ? "text-zinc-100"
+                      : "text-neutral-900"
+                  }`}
+                >
                   {trade.entryOrderType || "—"}
                 </p>
               </div>
@@ -1428,17 +1469,19 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
                   Exit Order Type:
                 </span>
-<p
-  className={`text-sm font-medium capitalize ${
-    isDark ? "text-zinc-100" : "text-neutral-900"
-  }`}
->
+                <p
+                  className={`text-sm font-medium capitalize ${
+                    isDark
+                      ? "text-zinc-100"
+                      : "text-neutral-900"
+                  }`}
+                >
                   {trade.exitOrderType || "—"}
                 </p>
               </div>
@@ -1446,7 +1489,7 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
@@ -1466,7 +1509,7 @@ export function TradeHistory() {
                 <span
                   className={`text-xs font-medium ${
                     isDark
-                      ? "text-zinc-500"
+                      ? "text-zinc-400"
                       : "text-neutral-500"
                   }`}
                 >
@@ -1485,16 +1528,17 @@ export function TradeHistory() {
             </div>
 
             {/* Setup & Exit Details */}
-            {(trade.setup ||
-              trade.exitReason ||
-              trade.earlyExit) && (
-              <div className="grid grid-cols-3 gap-4">
+{(trade.setup ||
+  trade.tradeBasedOn ||
+  trade.exitReason ||
+  trade.earlyExit) && (
+ <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {trade.setup && (
                   <div>
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
@@ -1511,14 +1555,39 @@ export function TradeHistory() {
                     </p>
                   </div>
                 )}
+   {trade.tradeBasedOn && (
+  <div>
+    <span
+      className={`text-xs font-medium ${
+        isDark
+          ? "text-zinc-400"
+          : "text-neutral-500"
+      }`}
+    >
+      Trade Based On:
+    </span>
+    <p
+      className={`text-sm font-medium ${
+        isDark
+          ? "text-zinc-100"
+          : "text-neutral-900"
+      }`}
+    >
+     {trade.tradeBasedOn
+  ?.replace(/_/g, " ")
+  .replace(/\b\w/g, (c) => c.toUpperCase())}
+    </p>
+  </div>
+)}
                 {trade.exitReason && (
                   <div>
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
+                      
                     >
                       Exit Reason:
                     </span>
@@ -1538,7 +1607,7 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
@@ -1559,8 +1628,8 @@ export function TradeHistory() {
             {(trade.slModified ||
               trade.modifiedSL ||
               trade.isTrailingSL) && (
-              <div className="border-t border-neutral-200 pt-4">
-                <h4 className="text-sm font-semibold text-neutral-700 mb-3">
+              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+                <h4   className={`text-sm font-semibold mb-3 ${     isDark       ? "text-zinc-200"       : "text-neutral-700"   }`} >
                   Stop Loss Management
                 </h4>
                 <div className="grid grid-cols-3 gap-4">
@@ -1568,13 +1637,13 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
                       SL Modified:
                     </span>
-                    <p className="text-sm text-neutral-900">
+                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
                       {trade.slModified ? "Yes" : "No"}
                     </p>
                   </div>
@@ -1583,13 +1652,13 @@ export function TradeHistory() {
                       <span
                         className={`text-xs font-medium ${
                           isDark
-                            ? "text-zinc-500"
+                            ? "text-zinc-400"
                             : "text-neutral-500"
                         }`}
                       >
                         Modified SL Value:
                       </span>
-                      <p className="text-sm text-neutral-900">
+                      <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
                         {trade.modifiedSL}
                       </p>
                     </div>
@@ -1598,13 +1667,13 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
                       Trailing SL:
                     </span>
-                    <p className="text-sm text-neutral-900">
+                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
                       {trade.isTrailingSL ? "Yes" : "No"}
                     </p>
                   </div>
@@ -1615,13 +1684,19 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
                       SL Modification Reason:
                     </span>
-                    <p className="text-sm text-neutral-700 mt-1">
+                    <p
+  className={`text-sm mt-1 ${
+    isDark
+      ? "text-zinc-300"
+      : "text-neutral-700"
+  }`}
+>
                       {trade.slModificationReason ||
                         trade.modifiedSLReason}
                     </p>
@@ -1632,8 +1707,8 @@ export function TradeHistory() {
 
             {/* Planned Trade Details */}
             {trade.isPlanned && (
-              <div className="border-t border-neutral-200 pt-4">
-                <h4 className="text-sm font-semibold text-neutral-700 mb-3">
+              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+                <h4   className={`text-sm font-semibold mb-3 ${     isDark       ? "text-zinc-200"       : "text-neutral-700"   }`} >
                   📋 Planned Trade Details
                 </h4>
                 <div className="grid grid-cols-4 gap-4">
@@ -1641,13 +1716,13 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
                       Planned Entry:
                     </span>
-                    <p className="text-sm text-neutral-900">
+                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
                       {trade.planEntryPrice
                         ? `₹${trade.planEntryPrice}`
                         : "—"}
@@ -1657,13 +1732,13 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
                       Planned Exit:
                     </span>
-                    <p className="text-sm text-neutral-900">
+                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
                       {trade.planExitPrice
                         ? `₹${trade.planExitPrice}`
                         : "—"}
@@ -1673,13 +1748,13 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
                       Planned SL:
                     </span>
-                    <p className="text-sm text-neutral-900">
+                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
                       {trade.planStopLoss
                         ? `₹${trade.planStopLoss}`
                         : "—"}
@@ -1689,13 +1764,13 @@ export function TradeHistory() {
                     <span
                       className={`text-xs font-medium ${
                         isDark
-                          ? "text-zinc-500"
+                          ? "text-zinc-400"
                           : "text-neutral-500"
                       }`}
                     >
                       Planned Lot Size:
                     </span>
-                    <p className="text-sm text-neutral-900">
+                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
                       {trade.planLotSize || "—"}
                     </p>
                   </div>
@@ -1708,74 +1783,74 @@ export function TradeHistory() {
               trade.inTradeEmotions ||
               trade.exitEmotions ||
               trade.postExitEmotions) && (
-              <div className="border-t border-neutral-200 pt-4">
-                <h4 className="text-sm font-semibold text-neutral-700 mb-3">
+              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+                <h4   className={`text-sm font-semibold mb-3 ${     isDark       ? "text-zinc-200"       : "text-neutral-700"   }`} >
                   😊 Emotional Journey
                 </h4>
                 <div className="space-y-3">
                   {trade.entryEmotions && (
-                    <div className="bg-blue-50 rounded-lg p-3 border border-blue-100">
+                    <div className={`rounded-lg p-3 border ${isDark ? "bg-blue-950/30 border-blue-900/50" : "bg-blue-50 border-blue-100"}`}>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-semibold text-blue-900">
+                        <span className={`text-xs font-semibold ${isDark ? "text-blue-300" : "text-blue-900"}`}>
                           Entry Emotions:
                         </span>
-                        <span className="text-sm text-blue-700">
+                        <span className={`text-sm ${isDark ? "text-blue-200" : "text-blue-700"}`}>
                           {trade.entryEmotions}
                         </span>
                       </div>
                       {trade.entryEmotionNotes && (
-                        <p className="text-xs text-blue-600 mt-1">
+                        <p className={`text-xs mt-1 ${isDark ? "text-blue-400" : "text-blue-600"}`}>
                           {trade.entryEmotionNotes}
                         </p>
                       )}
                     </div>
                   )}
                   {trade.inTradeEmotions && (
-                    <div className="bg-amber-50 rounded-lg p-3 border border-amber-100">
+                    <div className={`rounded-lg p-3 border ${isDark ? "bg-amber-950/30 border-amber-900/50" : "bg-amber-50 border-amber-100"}`}>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-semibold text-amber-900">
+                        <span className={`text-xs font-semibold ${isDark ? "text-amber-300" : "text-amber-900"}`}>
                           In-Trade Emotions:
                         </span>
-                        <span className="text-sm text-amber-700">
+                        <span className={`text-sm ${isDark ? "text-amber-200" : "text-amber-700"}`}>
                           {trade.inTradeEmotions}
                         </span>
                       </div>
                       {trade.inTradeEmotionNotes && (
-                        <p className="text-xs text-amber-600 mt-1">
+                        <p className={`text-xs mt-1 ${isDark ? "text-amber-400" : "text-amber-600"}`}>
                           {trade.inTradeEmotionNotes}
                         </p>
                       )}
                     </div>
                   )}
                   {trade.exitEmotions && (
-                    <div className="bg-purple-50 rounded-lg p-3 border border-purple-100">
+                    <div className={`rounded-lg p-3 border ${isDark ? "bg-purple-950/30 border-purple-900/50" : "bg-purple-50 border-purple-100"}`}>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-semibold text-purple-900">
+                        <span className={`text-xs font-semibold ${isDark ? "text-purple-300" : "text-purple-900"}`}>
                           Exit Emotions:
                         </span>
-                        <span className="text-sm text-purple-700">
+                        <span className={`text-sm ${isDark ? "text-purple-200" : "text-purple-700"}`}>
                           {trade.exitEmotions}
                         </span>
                       </div>
                       {trade.exitEmotionNotes && (
-                        <p className="text-xs text-purple-600 mt-1">
+                        <p className={`text-xs mt-1 ${isDark ? "text-purple-400" : "text-purple-600"}`}>
                           {trade.exitEmotionNotes}
                         </p>
                       )}
                     </div>
                   )}
                   {trade.postExitEmotions && (
-                    <div className="bg-emerald-50 rounded-lg p-3 border border-emerald-100">
+                    <div className={`rounded-lg p-3 border ${isDark ? "bg-emerald-950/30 border-emerald-900/50" : "bg-emerald-50 border-emerald-100"}`}>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-semibold text-emerald-900">
+                        <span className={`text-xs font-semibold ${isDark ? "text-emerald-300" : "text-emerald-900"}`}>
                           Post-Exit Emotions:
                         </span>
-                        <span className="text-sm text-emerald-700">
+                        <span className={`text-sm ${isDark ? "text-emerald-200" : "text-emerald-700"}`}>
                           {trade.postExitEmotions}
                         </span>
                       </div>
                       {trade.postExitEmotionNotes && (
-                        <p className="text-xs text-emerald-600 mt-1">
+                        <p className={`text-xs mt-1 ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
                           {trade.postExitEmotionNotes}
                         </p>
                       )}
@@ -1786,11 +1861,11 @@ export function TradeHistory() {
             )}
 
             {trade.notes && (
-              <div className="border-t border-neutral-200 pt-4">
-                <span className="text-xs font-medium text-neutral-500">
+              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+                <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
                   Notes:
                 </span>
-                <p className="text-sm text-neutral-700 mt-1">
+                <p className={`text-sm mt-1 ${isDark ? "text-zinc-300" : "text-neutral-700"}`}>
                   {trade.notes}
                 </p>
               </div>
@@ -1798,58 +1873,33 @@ export function TradeHistory() {
 
             {/* Chart Images */}
             {(trade.symbolChart ||
+              trade.giftNiftyChart ||
               trade.callChart ||
               trade.putChart) && (
-              <div className="border-t border-neutral-200 pt-4">
-                <span className="text-xs font-medium text-neutral-500 mb-2 block">
+              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+                <span className={`text-xs font-medium mb-2 block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
                   Chart Attachments:
                 </span>
-                <div className="grid grid-cols-3 gap-3">
-                  {trade.symbolChart && (
-                    <div>
-                      <p className="text-xs text-neutral-500 mb-1">
-                        Symbol Chart
-                      </p>
-                      <img
-                        src={trade.symbolChart}
-                        alt="Symbol Chart"
-                        className="w-full h-32 object-cover rounded border border-neutral-200 cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={() =>
-                          setViewingImage(trade.symbolChart!)
-                        }
-                      />
-                    </div>
-                  )}
-                  {trade.callChart && (
-                    <div>
-                      <p className="text-xs text-neutral-500 mb-1">
-                        Call Chart
-                      </p>
-                      <img
-                        src={trade.callChart}
-                        alt="Call Chart"
-                        className="w-full h-32 object-cover rounded border border-neutral-200 cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={() =>
-                          setViewingImage(trade.callChart!)
-                        }
-                      />
-                    </div>
-                  )}
-                  {trade.putChart && (
-                    <div>
-                      <p className="text-xs text-neutral-500 mb-1">
-                        Put Chart
-                      </p>
-                      <img
-                        src={trade.putChart}
-                        alt="Put Chart"
-                        className="w-full h-32 object-cover rounded border border-neutral-200 cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={() =>
-                          setViewingImage(trade.putChart!)
-                        }
-                      />
-                    </div>
-                  )}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {(() => {
+                    const imgs: { url: string; label: string }[] = [
+                      trade.symbolChart    ? { url: trade.symbolChart,    label: "Symbol Chart" }    : null,
+                      trade.giftNiftyChart ? { url: trade.giftNiftyChart, label: "Gift Nifty Chart" } : null,
+                      trade.callChart      ? { url: trade.callChart,      label: "Call Chart" }      : null,
+                      trade.putChart       ? { url: trade.putChart,       label: "Put Chart" }       : null,
+                    ].filter(Boolean) as { url: string; label: string }[];
+                    return imgs.map((img, idx) => (
+                      <div key={img.label}>
+                        <p className={`text-xs mb-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>{img.label}</p>
+                        <img
+                          src={img.url}
+                          alt={img.label}
+                          className={`w-full h-32 object-cover rounded border cursor-zoom-in hover:opacity-80 transition-opacity ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
+                          onClick={() => setLightbox({ images: imgs, index: idx })}
+                        />
+                      </div>
+                    ));
+                  })()}
                 </div>
               </div>
             )}
@@ -1861,14 +1911,14 @@ export function TradeHistory() {
 
   return (
     <div
-className={`min-h-screen ${
-  isDark
-    ? "bg-black text-zinc-100"
-    : "bg-zinc-50 text-neutral-900"
-}`}
+      className={`min-h-screen ${
+        isDark
+          ? "bg-[#0A0A0A] text-zinc-100"
+          : "bg-zinc-50 text-neutral-900"
+      }`}
     >
       {/* Header */}
-      <div className="max-w-[1500px] mx-auto px-4 py-8 bg-black">
+      <div className={`max-w-[1500px] mx-auto px-4 py-8 ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}>
         <div className="mb-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -2060,8 +2110,8 @@ className={`min-h-screen ${
 
       {/* Trades List */}
       {trades.length === 0 ? (
-        <div className="text-center py-12 bg-neutral-50 rounded-lg border border-neutral-200">
-          <p className="text-neutral-600">
+        <div className={`text-center py-12 rounded-lg border ${isDark ? "bg-zinc-900 border-zinc-800" : "bg-neutral-50 border-neutral-200"}`}>
+          <p className={`text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
             No trades found. Start by adding your first trade!
           </p>
           <Link to="/journal">
@@ -2397,7 +2447,7 @@ className={`min-h-screen ${
               {totalPages > 5 &&
                 currentPage < totalPages - 2 && (
                   <>
-                    <span className="text-neutral-400 px-1">
+                    <span className={`px-1 ${isDark ? "text-zinc-500" : "text-neutral-400"}`}>
                       ...
                     </span>
                     <Button
@@ -2430,19 +2480,75 @@ className={`min-h-screen ${
         </div>
       )}
 
-      {/* Image Modal */}
-      {viewingImage && (
-        <div
-          className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-8"
-          onClick={() => setViewingImage(null)}
-        >
-          <div className="relative max-w-6xl max-h-full">
+      {/* Lightbox */}
+      {lightbox && (
+        <div className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center" onClick={() => setLightbox(null)}>
+          {/* Toolbar */}
+          <div className="absolute top-4 left-0 right-0 flex items-center justify-between px-6 z-10" onClick={e => e.stopPropagation()}>
+            <span className="text-white/70 text-sm">{lightbox.images[lightbox.index].label}</span>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setLbZoom(z => Math.max(z - 0.5, 1))} className="bg-white/10 hover:bg-white/20 text-white rounded p-1.5 transition-colors"><ZoomOut className="size-4" /></button>
+              <span className="text-white/70 text-xs w-12 text-center">{Math.round(lbZoom * 100)}%</span>
+              <button onClick={() => setLbZoom(z => Math.min(z + 0.5, 5))} className="bg-white/10 hover:bg-white/20 text-white rounded p-1.5 transition-colors"><ZoomIn className="size-4" /></button>
+              <button onClick={() => { setLbZoom(1); setLbPan({ x: 0, y: 0 }); }} className="bg-white/10 hover:bg-white/20 text-white rounded px-2 py-1.5 text-xs transition-colors">Reset</button>
+              <button onClick={() => setLightbox(null)} className="bg-white/10 hover:bg-white/20 text-white rounded p-1.5 transition-colors ml-2"><XIcon className="size-4" /></button>
+            </div>
+          </div>
+
+          {/* Image area */}
+          <div
+            className="overflow-hidden flex items-center justify-center"
+            style={{ cursor: lbZoom > 1 ? "grab" : "zoom-in", width: "100vw", height: "100vh" }}
+            onClick={e => { e.stopPropagation(); if (lbZoom === 1) setLbZoom(2); }}
+            onWheel={e => { e.stopPropagation(); const delta = e.deltaY < 0 ? 0.25 : -0.25; setLbZoom(z => { const next = Math.min(Math.max(z + delta, 1), 5); if (next === 1) setLbPan({ x: 0, y: 0 }); return next; }); }}
+            onMouseDown={e => { if (lbZoom <= 1) return; e.preventDefault(); lbDragRef.current = { startX: e.clientX, startY: e.clientY, panX: lbPan.x, panY: lbPan.y }; }}
+            onMouseMove={e => { if (!lbDragRef.current) return; setLbPan({ x: lbDragRef.current.panX + (e.clientX - lbDragRef.current.startX), y: lbDragRef.current.panY + (e.clientY - lbDragRef.current.startY) }); }}
+            onMouseUp={() => { lbDragRef.current = null; }}
+            onMouseLeave={() => { lbDragRef.current = null; }}
+          >
             <img
-              src={viewingImage}
-              alt="Chart View"
-              className="max-w-full max-h-full object-contain"
-              onClick={(e) => e.stopPropagation()}
+              src={lightbox.images[lightbox.index].url}
+              alt={lightbox.images[lightbox.index].label}
+              draggable={false}
+              style={{ transform: `scale(${lbZoom}) translate(${lbPan.x / lbZoom}px, ${lbPan.y / lbZoom}px)`, transition: lbDragRef.current ? "none" : "transform 0.15s ease", maxHeight: "88vh", maxWidth: "90vw" }}
+              className="object-contain rounded-lg shadow-2xl"
             />
+          </div>
+
+          {/* Prev / Next */}
+          {lightbox.images.length > 1 && (
+            <>
+              <button
+                className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 text-white rounded-full p-2 transition-colors"
+                onClick={e => { e.stopPropagation(); setLightbox(prev => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null); }}
+              >
+                <ChevronLeft className="size-6" />
+              </button>
+              <button
+                className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 text-white rounded-full p-2 transition-colors"
+                onClick={e => { e.stopPropagation(); setLightbox(prev => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null); }}
+              >
+                <ChevronRight className="size-6" />
+              </button>
+            </>
+          )}
+
+          {/* Bottom label */}
+          <div className="absolute bottom-6 left-0 right-0 flex flex-col items-center gap-1 pointer-events-none">
+            <span className="text-white font-medium text-sm tracking-wide uppercase">
+              {lightbox.images[lightbox.index].label}
+              {lightbox.images.length > 1 && (
+                <span className="text-white/50 font-normal normal-case ml-2">{lightbox.index + 1}/{lightbox.images.length}</span>
+              )}
+            </span>
+            <span className="text-white/40 text-xs">Scroll to zoom · Drag to pan · 0 to reset</span>
+            {lightbox.images.length > 1 && (
+              <div className="flex gap-2 mt-1 pointer-events-auto">
+                {lightbox.images.map((_, i) => (
+                  <button key={i} onClick={e => { e.stopPropagation(); setLightbox(prev => prev ? { ...prev, index: i } : null); }} className={`w-2 h-2 rounded-full transition-colors ${i === lightbox.index ? "bg-white" : "bg-white/30"}`} />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

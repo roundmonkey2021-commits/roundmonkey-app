@@ -7,7 +7,13 @@ import { EmotionOverview } from "./components/EmotionOverview";
 import { SetupOverview } from "./components/SetupOverview";
 import { RoutineTracker } from "./components/RoutineTracker";
 import { DailyJournal } from "./components/DailyJournal";
+import { DailyJournalDay } from "./components/DailyJournalDay";
+import { RoutineTrackerDay } from "./components/RoutineTrackerDay";
 import { DisciplineOverview } from "./components/DisciplineOverview";
+import { RoutineAnalytics } from "./components/RoutineAnalytics";
+import { DailyJournalAnalytics } from "./components/DailyJournalAnalytics";
+import { MarketSessions } from "./components/MarketSessions";
+import { SessionWorkspace } from "./components/SessionWorkspace";
 import { Layout } from "./components/Layout";
 import { Login } from "./components/Login";
 import ResetPassword from "./components/ResetPassword";
@@ -58,6 +64,26 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: "/dashboard/journal-analytics",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <DailyJournalAnalytics />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/dashboard/routine-analytics",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <RoutineAnalytics />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+  {
     path: "/dashboard/setup-overview",
     element: (
       <ProtectedRoute>
@@ -83,6 +109,46 @@ export const router = createBrowserRouter([
       <ProtectedRoute>
         <Layout>
           <DailyJournal />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/routine-tracker/:date",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <RoutineTrackerDay />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/daily-journal/:date",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <DailyJournalDay />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/research-lab",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <MarketSessions />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/research-lab/session/:date",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <SessionWorkspace />
         </Layout>
       </ProtectedRoute>
     ),
@@ -121,8 +187,8 @@ export const router = createBrowserRouter([
     path: "/analytics",
     element: <Navigate to="/dashboard/performance-metrics" replace />,
   },
-{
-  path: "*",
-  element: <Navigate to="/login" replace />,
-}
+  {
+    path: "*",
+    element: <Navigate to="/dashboard/performance-metrics" replace />,
+  },
 ]);

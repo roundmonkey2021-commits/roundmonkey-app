@@ -17,6 +17,7 @@ import {
   LogOut,
   User,
   Target,
+  FlaskConical,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useTheme } from "../hooks/useTheme";
@@ -76,6 +77,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       case "History":
         return "text-orange-500";
 
+      case "Research Lab":
+        return "text-indigo-500";
+
       case "Settings":
         return "text-zinc-500";
 
@@ -110,6 +114,16 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           href: "/dashboard/discipline-overview",
           icon: Shield,
         },
+        {
+          name: "Routine Analytics",
+          href: "/dashboard/routine-analytics",
+          icon: CheckSquare,
+        },
+        {
+          name: "Journal Analytics",
+          href: "/dashboard/journal-analytics",
+          icon: BookOpen,
+        },
       ],
     },
 
@@ -126,7 +140,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
 
     {
-      name: "Trade Journal",
+      name: "Research Lab",
+      href: "/research-lab",
+      icon: FlaskConical,
+    },
+
+    {
+      name: "Trade Entry",
       href: "/journal",
       icon: FileText,
     },

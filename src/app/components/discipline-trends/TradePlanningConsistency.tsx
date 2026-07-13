@@ -21,7 +21,7 @@ export function TradePlanningConsistency({ trades, granularity, range, selectedP
     const totalTrades = periodTrades.length;
 
     if (totalTrades === 0) {
-      return { date: group.date, planned: null, unplanned: null };
+      return { date: group.date, planned: 0, unplanned: 0 };
     }
 
     const plannedTrades = periodTrades.filter(t => hasCompletePlan(t)).length;
@@ -48,7 +48,7 @@ export function TradePlanningConsistency({ trades, granularity, range, selectedP
 
         <div className="h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data}>
+            <AreaChart data={data.filter((d, i, arr) => d.date != null && arr.findIndex(x => x.date === d.date) === i)}>
               <defs>
                 <linearGradient id="plannedGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#16A34A" stopOpacity={0.5} />

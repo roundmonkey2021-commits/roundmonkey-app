@@ -1,1036 +1,993 @@
-// RoutineTracker.tsx
-// V5 Analytics Version
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router";
 import {
-  Plus,
-  Trash2,
-  Edit2,
-  Calendar as CalendarIcon,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Circle,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  MoreHorizontal,
+  Pencil,
+  Archive,
   X,
 } from "lucide-react";
-
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Card, CardContent } from "./ui/card";
-
 import { useTheme } from "../hooks/useTheme";
-import { useRoutines } from "../hooks/useRoutines";
+import { useAuth } from "../contexts/AuthContext";
+import { useRoutines, Routine } from "../hooks/useRoutines";
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  eachDayOfInterval,
+  isSameDay,
+  addMonths,
+  subMonths,
+} from "date-fns";
 
-type ViewMode = "daily" | "weekly" | "monthly";
+// ─── Day indicator ────────────────────────────────────────────────────────────
 
-export function RoutineTracker() {
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
+type DayStatus = "done" | "partial" | "missed" | "none";
 
-  const {
-    routines,
-    addRoutine,
-    updateRoutine,
-    deleteRoutine,
-    setRoutineStatus,
-    deduplicateRoutines,
-  } = useRoutines();
-
-  const [viewMode, setViewMode] = useState<ViewMode>("daily");
-
-  const [currentDate, setCurrentDate] = useState(new Date());
-
-  const [isAdding, setIsAdding] = useState(false);
-
-  const [editingId, setEditingId] = useState<string | null>(
-    null,
+function getDayStatus(
+  routines: Routine[],
+  dateKey: string,
+): DayStatus {
+  // Only active routines on this date (effective_from ≤ date ≤ effective_to or null)
+  const active = routines.filter(
+    (r) =>
+      r.effectiveFrom <= dateKey &&
+      (r.effectiveTo === null || r.effectiveTo >= dateKey),
   );
+  if (active.length === 0) return "none";
 
-  const [isEditMode, setIsEditMode] = useState(false);
-
-  const [selectedColumn, setSelectedColumn] = useState<
-    string | null
-  >(null);
-
-  const [selectedRow, setSelectedRow] = useState<string | null>(
-    null,
+  const completions = active.map(
+    (r) => r.completedDates[dateKey],
   );
+  const hasAny = completions.some(Boolean);
+  if (!hasAny) return "none";
 
-  const [formData, setFormData] = useState({
-    block: "",
-    timeSlot: "",
-    intent: "",
-  });
+  const statuses = completions.map((c) => c?.status);
+  if (statuses.every((s) => s === "done")) return "done";
+  if (statuses.some((s) => s === "not-done")) return "missed";
+  if (statuses.some((s) => s === "partial")) return "partial";
+  return "none";
+}
+
+const statusDot: Record<DayStatus, string> = {
+  done: "bg-emerald-500",
+  partial: "bg-amber-400",
+  missed: "bg-red-500",
+  none: "",
+};
+function formatTime(time: string | null) {
+  if (!time) return "";
+
+  return time.slice(0, 5);
+}
+// ─── Overflow menu ────────────────────────────────────────────────────────────
+
+interface RoutineMenuProps {
+  routine: Routine;
+  isDark: boolean;
+  onEdit: () => void;
+  onArchive: () => void;
+  onClose: () => void;
+}
+
+function RoutineMenu({
+  isDark,
+  onEdit,
+  onArchive,
+  onClose,
+}: RoutineMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    deduplicateRoutines();
-  }, [deduplicateRoutines]);
-
-  const monthName = currentDate.toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-
-  const getDaysInMonth = () => {
-    const y = currentDate.getFullYear();
-    const m = currentDate.getMonth();
-
-    const lastDay = new Date(y, m + 1, 0).getDate();
-
-    const arr = [];
-
-    for (let i = 1; i <= lastDay; i++) {
-      const d = new Date(y, m, i);
-
-      arr.push({
-        date: i,
-        dateStr: d.toISOString().split("T")[0],
-        dayName: d.toLocaleDateString("en-US", {
-          weekday: "short",
-        })[0],
-        isToday: d.toDateString() === new Date().toDateString(),
-      });
-    }
-
-    return arr;
-  };
-
-  const days = getDaysInMonth();
-
-  const parseTimeSlot = (slot: string) => {
-    const m = slot.match(/(\d{1,2}):(\d{2})/);
-    if (!m) return 9999;
-
-    return parseInt(m[1]) * 60 + parseInt(m[2]);
-  };
-
-  const sortedRoutines = [...routines].sort(
-    (a, b) =>
-      parseTimeSlot(a.timeSlot) - parseTimeSlot(b.timeSlot),
-  );
-
-  const getScore = (status?: string) => {
-    if (status === "done") return 1;
-    if (status === "partial") return 0.5;
-    return 0;
-  };
-
-  const calcRoutineRange = (routine: any, dates: string[]) => {
-    if (!dates.length) return 0;
-
-    const total = dates.reduce(
-      (sum, d) => sum + getScore(routine.completedDates?.[d]),
-      0,
-    );
-
-    return Math.round((total / dates.length) * 100);
-  };
-
-  const calcDailyAdherence = (dateStr: string) => {
-    if (!routines.length) return 0;
-
-    const total = routines.reduce(
-      (sum, r) => sum + getScore(r.completedDates?.[dateStr]),
-      0,
-    );
-
-    return Math.round((total / routines.length) * 100);
-  };
-
-  const monthAdherence =
-    days.length && routines.length
-      ? Math.round(
-          days.reduce(
-            (sum, d) => sum + calcDailyAdherence(d.dateStr),
-            0,
-          ) / days.length,
-        )
-      : 0;
-
-  const bestRoutine = sortedRoutines.length
-    ? sortedRoutines.reduce((best, curr) =>
-        calcRoutineRange(
-          curr,
-          days.map((d) => d.dateStr),
-        ) >
-        calcRoutineRange(
-          best,
-          days.map((d) => d.dateStr),
-        )
-          ? curr
-          : best,
-      )
-    : null;
-
-  const worstRoutine = sortedRoutines.length
-    ? sortedRoutines.reduce((worst, curr) =>
-        calcRoutineRange(
-          curr,
-          days.map((d) => d.dateStr),
-        ) <
-        calcRoutineRange(
-          worst,
-          days.map((d) => d.dateStr),
-        )
-          ? curr
-          : worst,
-      )
-    : null;
-
-  const goPrev = () =>
-    setCurrentDate(
-      new Date(
-        currentDate.getFullYear(),
-        currentDate.getMonth() - 1,
-        1,
-      ),
-    );
-
-  const goNext = () =>
-    setCurrentDate(
-      new Date(
-        currentDate.getFullYear(),
-        currentDate.getMonth() + 1,
-        1,
-      ),
-    );
-
-  const handleSubmit = () => {
-    if (
-      !formData.block.trim() ||
-      !formData.timeSlot.trim() ||
-      !formData.intent.trim()
-    )
-      return;
-
-    if (editingId) {
-      updateRoutine(
-        editingId,
-        formData.block,
-        formData.timeSlot,
-        formData.intent,
-      );
-    } else {
-      addRoutine(
-        formData.block,
-        formData.timeSlot,
-        formData.intent,
-      );
-    }
-
-    setEditingId(null);
-    setIsAdding(false);
-
-    setFormData({
-      block: "",
-      timeSlot: "",
-      intent: "",
-    });
-  };
-
-  const handleEdit = (r: any) => {
-    setEditingId(r.id);
-    setIsAdding(true);
-
-    setFormData({
-      block: r.block,
-      timeSlot: r.timeSlot,
-      intent: r.intent,
-    });
-  };
-
-  const handleCancel = () => {
-    setEditingId(null);
-    setIsAdding(false);
-
-    setFormData({
-      block: "",
-      timeSlot: "",
-      intent: "",
-    });
-  };
-
-  // WEEK BUCKETS
-  const weekBuckets = useMemo(() => {
-    const chunks = [];
-    let start = 0;
-
-    while (start < days.length) {
-      chunks.push(days.slice(start, start + 7));
-      start += 7;
-    }
-
-    return chunks;
-  }, [currentDate]);
-
-  // LAST 6 MONTHS
-  const last6Months = useMemo(() => {
-    const arr = [];
-
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(
-        currentDate.getFullYear(),
-        currentDate.getMonth() - i,
-        1,
-      );
-
-      arr.push(d);
-    }
-
-    return arr;
-  }, [currentDate]);
+    // Use click (not mousedown) so the trigger button's onClick fires first
+    // and state settles before the outside-click handler evaluates.
+    const handler = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node)
+      ) {
+        onClose();
+      }
+    };
+    // Small delay so the same click that opened the menu doesn't immediately close it
+    const timer = setTimeout(() => {
+      document.addEventListener("click", handler);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("click", handler);
+    };
+  }, [onClose]);
 
   return (
     <div
-      className={`min-h-screen ${
-        isDark ? "bg-zinc-950" : "bg-neutral-50"
+      ref={menuRef}
+      className={`absolute right-0 top-8 z-30 min-w-[160px] rounded-xl border shadow-xl py-1 ${
+        isDark
+          ? "bg-zinc-900 border-zinc-700"
+          : "bg-white border-neutral-200"
       }`}
     >
-      {/* shifted left + wider */}
-      <div className="max-w-[1500px] mx-auto px-4 py-8">
-        {/* HEADER */}
-        <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <button
+        onClick={() => {
+          onEdit();
+          onClose();
+        }}
+        className={`flex items-center gap-2 w-full px-4 py-2.5 text-sm transition-colors ${
+          isDark
+            ? "text-zinc-200 hover:bg-zinc-800"
+            : "text-neutral-700 hover:bg-neutral-50"
+        }`}
+      >
+        <Pencil className="size-3.5" />
+        Edit Routine
+      </button>
+      <button
+        onClick={() => {
+          onArchive();
+          onClose();
+        }}
+        className={`flex items-center gap-2 w-full px-4 py-2.5 text-sm transition-colors ${
+          isDark
+            ? "text-amber-400 hover:bg-zinc-800"
+            : "text-amber-600 hover:bg-amber-50"
+        }`}
+      >
+        <Archive className="size-3.5" />
+        Archive Routine
+      </button>
+    </div>
+  );
+}
+
+// ─── Routine form modal ───────────────────────────────────────────────────────
+
+interface RoutineModalProps {
+  isDark: boolean;
+  title: string;
+  initial?: {
+    block: string;
+    startDate?: string;
+
+    startTime?: string;
+    endTime?: string;
+
+    intent: string;
+  };
+
+  onSave: (
+    block: string,
+    startDate: string,
+    startTime: string,
+    endTime: string,
+    intent: string,
+  ) => Promise<void>;
+
+  onClose: () => void;
+}
+
+function RoutineModal({
+  isDark,
+  title,
+  initial,
+  onSave,
+  onClose,
+}: RoutineModalProps) {
+  const [block, setBlock] = useState(initial?.block ?? "");
+  const [startDate, setStartDate] = useState(
+    initial?.startDate ??
+      new Date().toISOString().split("T")[0],
+  );
+  const [startTime, setStartTime] = useState(
+    initial?.startTime ?? "",
+  );
+
+  const [endTime, setEndTime] = useState(
+    initial?.endTime ?? "",
+  );
+  const [intent, setIntent] = useState(initial?.intent ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const inputCls = `w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none transition-colors ${
+    isDark
+      ? "bg-zinc-900 border-zinc-700 text-white placeholder:text-zinc-600 focus:border-zinc-500"
+      : "bg-white border-neutral-200 text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400"
+  }`;
+  const labelCls = `block text-xs font-medium mb-1.5 ${isDark ? "text-zinc-400" : "text-neutral-500"}`;
+
+  const handleSave = async () => {
+    if (!block.trim()) {
+      setError("Block name is required.");
+      return;
+    }
+    if (!startTime) {
+      setError("Start time is required.");
+      return;
+    }
+
+    if (!endTime) {
+      setError("End time is required.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await onSave(
+        block.trim(),
+        startDate,
+        startTime,
+        endTime,
+        intent.trim(),
+      );
+      onClose();
+    } catch (e: any) {
+      setError(e?.message ?? "Failed to save.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div
+        className={`rounded-2xl border w-full max-w-md shadow-2xl ${
+          isDark
+            ? "bg-zinc-900 border-zinc-800"
+            : "bg-white border-neutral-200"
+        }`}
+      >
+        {/* Header */}
+        <div
+          className={`flex items-center justify-between px-6 pt-5 pb-4 border-b ${isDark ? "border-zinc-800" : "border-neutral-100"}`}
+        >
+          <h3
+            className={`text-base font-semibold ${isDark ? "text-white" : "text-neutral-900"}`}
+          >
+            {title}
+          </h3>
+          <button
+            onClick={onClose}
+            className={`p-1 rounded-lg transition-colors ${isDark ? "text-zinc-500 hover:text-zinc-300" : "text-neutral-400 hover:text-neutral-700"}`}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {/* Fields */}
+        <div className="px-6 py-5 space-y-4">
           <div>
-            <h1 className="text-4xl font-bold tracking-tight">
-              Routine Tracker
-            </h1>
+            <label className={labelCls}>
+              Block <span className="text-red-500">*</span>
+            </label>
+            <input
+              autoFocus
+              type="text"
+              placeholder="e.g. Morning Routine"
+              value={block}
+              onChange={(e) => setBlock(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Start Date</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none transition-colors ${
+                isDark
+                  ? "bg-zinc-900 border-zinc-700 text-white"
+                  : "bg-white border-neutral-300 text-neutral-900"
+              }`}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={labelCls}>
+                Start Time{" "}
+                <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className={inputCls}
+              />
+            </div>
 
-            <p className="mt-2 text-neutral-500">
-              Build consistency. Compound discipline.
-            </p>
+            <div>
+              <label className={labelCls}>
+                End Time <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="time"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+          </div>
+          <div>
+            <label className={labelCls}>Intent</label>
+            <input
+              type="text"
+              placeholder="e.g. Wake up and freshen up"
+              value={intent}
+              onChange={(e) => setIntent(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          {error && (
+            <p className="text-sm text-red-500">{error}</p>
+          )}
+        </div>
 
-            <div className="mt-2 text-sm text-neutral-400">
-              {monthName}
+        {/* Actions */}
+        <div className={`flex gap-3 px-6 pb-5`}>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-50 transition-colors"
+          >
+            {saving ? "Saving…" : "Save Routine"}
+          </button>
+          <button
+            onClick={onClose}
+            className={`flex-1 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              isDark
+                ? "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+            }`}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Archive confirmation ─────────────────────────────────────────────────────
+
+interface ArchiveConfirmProps {
+  isDark: boolean;
+  onConfirm: () => Promise<void>;
+  onClose: () => void;
+}
+
+function ArchiveConfirm({
+  isDark,
+  onConfirm,
+  onClose,
+}: ArchiveConfirmProps) {
+  const [archiving, setArchiving] = useState(false);
+
+  const handleConfirm = async () => {
+    setArchiving(true);
+    try {
+      await onConfirm();
+      onClose();
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div
+        className={`rounded-2xl border w-full max-w-sm shadow-2xl p-6 ${
+          isDark
+            ? "bg-zinc-900 border-zinc-800"
+            : "bg-white border-neutral-200"
+        }`}
+      >
+        <h3
+          className={`text-base font-semibold mb-2 ${isDark ? "text-white" : "text-neutral-900"}`}
+        >
+          Archive Routine?
+        </h3>
+        <p
+          className={`text-sm mb-6 ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
+        >
+          This routine will stop appearing from tomorrow onward.
+          Historical completion records, reflections, and
+          analytics will remain unchanged.
+        </p>
+        <div className="flex gap-3">
+          <button
+            onClick={onClose}
+            className={`flex-1 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              isDark
+                ? "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+            }`}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleConfirm}
+            disabled={archiving}
+            className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium bg-amber-500 text-white hover:bg-amber-400 disabled:opacity-50 transition-colors"
+          >
+            {archiving ? "Archiving…" : "Archive Routine"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Calendar page ────────────────────────────────────────────────────────────
+
+export function RoutineTracker() {
+  const navigate = useNavigate();
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
+  const { user, loading, isReady } = useAuth();
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+
+  const routines = useRoutines((s) => s.routines);
+  const loadRoutines = useRoutines((s) => s.loadRoutines);
+  const addRoutine = useRoutines((s) => s.addRoutine);
+  const updateRoutine = useRoutines((s) => s.updateRoutine);
+  const archiveRoutine = useRoutines((s) => s.archiveRoutine);
+  const restoreRoutine = useRoutines((s) => s.restoreRoutine);
+
+  // Modals
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingRoutine, setEditingRoutine] =
+    useState<Routine | null>(null);
+  const [archivingId, setArchivingId] = useState<string | null>(
+    null,
+  );
+  const [menuOpenFor, setMenuOpenFor] = useState<string | null>(
+    null,
+  );
+  const [archivedExpanded, setArchivedExpanded] =
+    useState(false);
+  const [restoringRoutine, setRestoringRoutine] =
+    useState<Routine | null>(null);
+
+  useEffect(() => {
+    if (!loading && user && isReady) {
+      loadRoutines();
+    }
+  }, [loading, user, isReady, loadRoutines]);
+
+  const todayKey = format(new Date(), "yyyy-MM-dd");
+
+const activeRoutines = routines
+  .filter((r) => r.effectiveTo === null)
+  .sort((a, b) =>
+    (a.startTime || "").localeCompare(b.startTime || ""),
+  );
+
+const archivedRoutines = routines
+  .filter((r) => r.effectiveTo !== null)
+  .sort((a, b) =>
+    (a.startTime || "").localeCompare(b.startTime || ""),
+  );
+
+  const monthStart = startOfMonth(currentMonth);
+  const monthEnd = endOfMonth(currentMonth);
+  const daysInMonth = eachDayOfInterval({
+    start: monthStart,
+    end: monthEnd,
+  });
+  const firstDay = monthStart.getDay();
+
+  const calendarDays: (Date | null)[] = [];
+  for (let i = 0; i < firstDay; i++) calendarDays.push(null);
+  calendarDays.push(...daysInMonth);
+
+  // Summary counts for the sidebar (active routines only)
+  const doneDays = daysInMonth.filter(
+    (d) =>
+      getDayStatus(routines, format(d, "yyyy-MM-dd")) ===
+      "done",
+  ).length;
+  const partialDays = daysInMonth.filter(
+    (d) =>
+      getDayStatus(routines, format(d, "yyyy-MM-dd")) ===
+      "partial",
+  ).length;
+  const missedDays = daysInMonth.filter(
+    (d) =>
+      getDayStatus(routines, format(d, "yyyy-MM-dd")) ===
+      "missed",
+  ).length;
+
+  const cardCls = `rounded-2xl border p-6 shadow-sm ${
+    isDark
+      ? "bg-zinc-950 border-zinc-800"
+      : "bg-white border-neutral-200"
+  }`;
+
+  return (
+    <div
+      className={`min-h-screen ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}
+    >
+      <div className="mx-auto max-w-7xl px-8 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <h1
+            className={`text-3xl font-bold tracking-tight ${
+              isDark ? "text-white" : "text-neutral-900"
+            }`}
+          >
+            Routine Tracker
+          </h1>
+          <p
+            className={`mt-2 text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
+          >
+            Review your daily routine adherence. Click any date
+            to log completions.
+          </p>
+        </div>
+
+        {/* Main grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Calendar */}
+          <div className="lg:col-span-2">
+            <div className={cardCls}>
+              {/* Calendar header */}
+              <div className="flex items-center justify-between mb-6">
+                <h2
+                  className={`text-lg font-semibold ${
+                    isDark ? "text-white" : "text-neutral-900"
+                  }`}
+                >
+                  {format(currentMonth, "MMMM yyyy")}
+                </h2>
+
+                <div className="flex gap-2">
+                  <select
+                    value={currentMonth.getMonth()}
+                    onChange={(e) =>
+                      setCurrentMonth(
+                        new Date(
+                          currentMonth.getFullYear(),
+                          Number(e.target.value),
+                          1,
+                        ),
+                      )
+                    }
+                    className={`h-8 rounded-lg border px-2 text-sm font-medium ${
+                      isDark
+                        ? "bg-zinc-900 border-zinc-700 text-white"
+                        : "bg-neutral-100 border-neutral-200 text-neutral-900"
+                    }`}
+                  >
+                    {[
+                      "January",
+                      "February",
+                      "March",
+                      "April",
+                      "May",
+                      "June",
+                      "July",
+                      "August",
+                      "September",
+                      "October",
+                      "November",
+                      "December",
+                    ].map((m, i) => (
+                      <option key={m} value={i}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    onClick={() =>
+                      setCurrentMonth(
+                        subMonths(currentMonth, 1),
+                      )
+                    }
+                    className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+                      isDark
+                        ? "bg-zinc-900 text-white hover:bg-zinc-800"
+                        : "bg-neutral-100 text-neutral-900 hover:bg-neutral-200"
+                    }`}
+                  >
+                    <ChevronLeft className="size-4" />
+                  </button>
+
+                  <button
+                    onClick={() =>
+                      setCurrentMonth(
+                        addMonths(currentMonth, 1),
+                      )
+                    }
+                    className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+                      isDark
+                        ? "bg-zinc-900 text-white hover:bg-zinc-800"
+                        : "bg-neutral-100 text-neutral-900 hover:bg-neutral-200"
+                    }`}
+                  >
+                    <ChevronRight className="size-4" />
+                  </button>
+
+                  <button
+                    onClick={() => setCurrentMonth(new Date())}
+                    className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
+                      isDark
+                        ? "bg-zinc-900 text-white hover:bg-zinc-800"
+                        : "bg-neutral-100 text-neutral-900 hover:bg-neutral-200"
+                    }`}
+                  >
+                    Today
+                  </button>
+                </div>
+              </div>
+
+              {/* Weekday headers */}
+              <div className="grid grid-cols-7 gap-2">
+                {[
+                  "Sun",
+                  "Mon",
+                  "Tue",
+                  "Wed",
+                  "Thu",
+                  "Fri",
+                  "Sat",
+                ].map((d) => (
+                  <div
+                    key={d}
+                    className={`text-center text-xs font-medium py-2 ${
+                      isDark
+                        ? "text-zinc-500"
+                        : "text-neutral-500"
+                    }`}
+                  >
+                    {d}
+                  </div>
+                ))}
+
+                {calendarDays.map((day, i) => {
+                  if (!day) return <div key={`empty-${i}`} />;
+
+                  const isToday = isSameDay(day, new Date());
+                  const dateKey = format(day, "yyyy-MM-dd");
+                  const status = getDayStatus(
+                    routines,
+                    dateKey,
+                  );
+                  const hasData = status !== "none";
+
+                  return (
+                    <button
+                      key={day.toISOString()}
+                      onClick={() =>
+                        navigate(`/routine-tracker/${dateKey}`)
+                      }
+                      className={`relative aspect-square rounded-lg p-2 text-left transition-all ${
+                        isToday
+                          ? isDark
+                            ? "bg-indigo-500/20 border-2 border-indigo-500"
+                            : "bg-indigo-50 border-2 border-indigo-500"
+                          : hasData
+                            ? isDark
+                              ? "bg-zinc-900 hover:bg-zinc-800 border border-zinc-700"
+                              : "bg-neutral-50 hover:bg-neutral-100 border border-neutral-200"
+                            : isDark
+                              ? "hover:bg-zinc-900/50 border border-transparent"
+                              : "hover:bg-neutral-50 border border-transparent"
+                      }`}
+                    >
+                      <div
+                        className={`text-sm font-medium ${
+                          isToday
+                            ? "text-indigo-600"
+                            : isDark
+                              ? "text-white"
+                              : "text-neutral-900"
+                        }`}
+                      >
+                        {format(day, "d")}
+                      </div>
+
+                      {status !== "none" && (
+                        <div className="mt-1">
+                          <div
+                            className={`size-1.5 rounded-full ${statusDot[status]}`}
+                          />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Legend */}
+              <div
+                className={`flex items-center gap-5 mt-6 pt-5 border-t ${isDark ? "border-zinc-800/60" : "border-neutral-100"}`}
+              >
+                {(
+                  [
+                    ["bg-emerald-500", "All done"],
+                    ["bg-amber-400", "Partial"],
+                    ["bg-red-500", "Missed"],
+                  ] as [string, string][]
+                ).map(([dot, label]) => (
+                  <div
+                    key={label}
+                    className="flex items-center gap-1.5"
+                  >
+                    <div
+                      className={`size-2 rounded-full ${dot}`}
+                    />
+                    <span
+                      className={`text-xs ${isDark ? "text-zinc-500" : "text-neutral-400"}`}
+                    >
+                      {label}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="flex gap-3 flex-wrap">
-            <Button
-              variant="outline"
-              onClick={() => setCurrentDate(new Date())}
-            >
-              Today
-            </Button>
-
-            <Button
-              variant={isEditMode ? "default" : "outline"}
-              onClick={() => setIsEditMode(!isEditMode)}
-            >
-              <Edit2 className="size-4 mr-2" />
-              {isEditMode ? "Done" : "Edit"}
-            </Button>
-
-            <Button onClick={() => setIsAdding(true)}>
-              <Plus className="size-4 mr-2" />
-              Add Routine
-            </Button>
-          </div>
-        </div>
-
-        {/* FORM */}
-        {isAdding && (
-          <Card className="mb-6 rounded-3xl">
-            <CardContent className="p-6">
-              <h3 className="font-semibold mb-5">
-                {editingId ? "Edit Routine" : "Add Routine"}
-              </h3>
-
-              <div className="grid md:grid-cols-3 gap-4">
-                <div>
-                  <Label>Block</Label>
-                  <Input
-                    value={formData.block}
-                    onChange={(e) =>
-                      setFormData((p) => ({
-                        ...p,
-                        block: e.target.value,
-                      }))
-                    }
-                    placeholder="e.g. Morning Start"
-                  />
-                </div>
-
-                <div>
-                  <Label>Time Slot</Label>
-                  <Input
-                    value={formData.timeSlot}
-                    onChange={(e) =>
-                      setFormData((p) => ({
-                        ...p,
-                        timeSlot: e.target.value,
-                      }))
-                    }
-                    placeholder="e.g. 4:30–5:00"
-                  />
-                </div>
-
-                <div>
-                  <Label>Intent</Label>
-                  <Input
-                    value={formData.intent}
-                    onChange={(e) =>
-                      setFormData((p) => ({
-                        ...p,
-                        intent: e.target.value,
-                      }))
-                    }
-                    placeholder="e.g. Wake & freshen"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-3 mt-5">
-                <Button onClick={handleSubmit}>
-                  {editingId ? "Update" : "Add"}
-                </Button>
-
-                <Button
-                  variant="outline"
-                  onClick={handleCancel}
+          {/* Sidebar */}
+          <div className="space-y-6">
+ 
+            {/* Active routines management */}
+            <div className={cardCls}>
+              {/* Section header with Add button */}
+              <div className="flex items-center justify-between mb-4">
+                <h3
+                  className={`text-sm font-semibold ${isDark ? "text-white" : "text-neutral-900"}`}
                 >
-                  Cancel
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* METRICS */}
-        {routines.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-neutral-500">
-                  Month Adherence
-                </p>
-                <h3 className="text-2xl font-bold mt-2">
-                  {monthAdherence}%
-                </h3>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-neutral-500">
                   Active Routines
-                </p>
-                <h3 className="text-2xl font-bold mt-2">
-                  {routines.length}
                 </h3>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-neutral-500">
-                  Best Routine
-                </p>
-                <h3 className="text-sm font-semibold mt-2">
-                  {bestRoutine?.block || "-"}
-                </h3>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-neutral-500">
-                  Needs Focus
-                </p>
-                <h3 className="text-sm font-semibold mt-2">
-                  {worstRoutine?.block || "-"}
-                </h3>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* TABS */}
-        {routines.length > 0 && (
-          <div className="mb-6 rounded-2xl border p-1 flex gap-1 w-full md:w-[420px]">
-            {["Daily", "Weekly", "Monthly"].map((tab) => {
-              const key = tab.toLowerCase();
-
-              return (
                 <button
-                  key={tab}
-                  onClick={() => setViewMode(key as ViewMode)}
-                  className={`flex-1 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                    viewMode === key
-                      ? "bg-black text-white"
-                      : "text-neutral-500 hover:bg-neutral-50"
+                  onClick={() => setShowAddModal(true)}
+                  className={`flex items-center gap-1 text-xs font-medium transition-colors ${
+                    isDark
+                      ? "text-indigo-400 hover:text-indigo-300"
+                      : "text-indigo-600 hover:text-indigo-800"
                   }`}
                 >
-                  {tab}
+                  <Plus className="size-3.5" />
+                  Add Routine
                 </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* EMPTY */}
-        {routines.length === 0 ? (
-          <Card className="rounded-3xl">
-            <CardContent className="p-14 text-center">
-              <CalendarIcon className="size-12 mx-auto mb-4 text-neutral-300" />
-              <h3 className="text-xl font-semibold">
-                No routines yet
-              </h3>
-              <p className="text-neutral-500 mt-2">
-                Add your first routine.
-              </p>
-
-              <Button
-                className="mt-5"
-                onClick={() => setIsAdding(true)}
-              >
-                Add Routine
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card
-            className={`rounded-3xl overflow-hidden border ${
-              isDark ? "bg-zinc-900 border-zinc-800" : ""
-            }`}
-          >
-            <CardContent className="p-0">
-              {/* MONTH NAV */}
-              <div className="flex items-center justify-between px-6 py-5 border-b">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={goPrev}
-                >
-                  <ChevronLeft className="size-4" />
-                </Button>
-
-                <h3 className="font-semibold text-lg">
-                  {monthName}
-                </h3>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={goNext}
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
               </div>
 
-              {/* DAILY */}
-              {viewMode === "daily" && (
-                <div className="overflow-x-auto">
-                  <table
-                    className="w-full"
-                    style={{ minWidth: "1180px" }}
-                  >
-                    <thead
-                      className={`border-b ${
-                        isDark
-                          ? "bg-zinc-950 border-zinc-800"
-                          : "bg-neutral-50"
-                      }`}
+              {/* Routine list */}
+              {activeRoutines.length === 0 ? (
+                <p
+                  className={`text-xs ${isDark ? "text-zinc-600" : "text-neutral-400"}`}
+                >
+                  No active routines. Add one to get started.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {activeRoutines.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex items-start gap-2 relative"
                     >
-                      <tr>
-                        <th
-                          className={`text-left px-3 py-3 text-xs font-semibold sticky left-0 z-10 ${
-                            isDark
-                              ? "bg-zinc-950"
-                              : "bg-neutral-50"
-                          }`}
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`text-sm font-medium leading-tight truncate ${isDark ? "text-zinc-300" : "text-neutral-700"}`}
                         >
-                          Block
-                        </th>
-
-                        <th className="text-left px-3 py-3 text-xs font-semibold">
-                          Time
-                        </th>
-
-                        <th className="text-left px-3 py-3 text-xs font-semibold">
-                          Intent
-                        </th>
-
-                        {days.map((day) => (
-                          <th
-                            key={day.date}
-                            className={`text-center px-0.5 py-1 text-[11px] ${
-                              selectedColumn === day.dateStr
-                                ? isDark
-                                  ? "bg-zinc-800"
-                                  : "bg-neutral-100"
-                                : !selectedColumn && day.isToday
-                                  ? isDark
-                                    ? "bg-blue-500/5"
-                                    : "bg-blue-50"
-                                  : ""
-                            }`}
+                          {r.block}
+                        </p>
+                        {r.startTime && r.endTime && (
+                          <p
+                            className={`text-xs mt-0.5 ${isDark ? "text-zinc-600" : "text-neutral-400"}`}
                           >
-                            <div>
-                              <div>{day.date}</div>
-                              <div className="text-neutral-400 text-[10px]">
-                                {day.dayName}
-                              </div>
-                            </div>
-                          </th>
-                        ))}
-
-                        <th className="text-center px-3 py-2 text-xs font-semibold">
-                          %
-                        </th>
-
-                        {isEditMode && (
-                          <th className="text-center px-3 py-2 text-xs font-semibold">
-                            Actions
-                          </th>
+                            {formatTime(r.startTime)} - {formatTime(r.endTime)}
+                          </p>
                         )}
-                      </tr>
-                    </thead>
+                      </div>
 
-                    <tbody>
-                      {sortedRoutines.map((routine) => (
-                        <tr
-                          key={routine.id}
-                          className={`transition ${
-                            selectedRow === routine.id
-                              ? isDark
-                                ? "bg-zinc-800"
-                                : "bg-neutral-50"
-                              : isDark
-                                ? "hover:bg-zinc-800/60"
-                                : "hover:bg-neutral-50"
-                          }`}
-                        >
-                          <td
-                            className={`px-3 py-2.5 text-sm font-medium sticky left-0 z-10 ${
-                              isDark
-                                ? "bg-zinc-900 text-white"
-                                : "bg-white"
-                            }`}
-                          >
-                            {routine.block}
-                          </td>
-
-                          <td className="px-3 py-2 text-sm text-neutral-500">
-                            {routine.timeSlot}
-                          </td>
-
-                          <td className="px-4 py-3 text-sm text-neutral-500">
-                            {routine.intent}
-                          </td>
-
-                          {days.map((day) => {
-                            const status =
-                              routine.completedDates?.[
-                                day.dateStr
-                              ];
-
-                            return (
-                              <td
-                                key={day.date}
-                                className={`px-0.5 py-1 text-center ${
-                                  selectedColumn === day.dateStr
-                                    ? isDark
-                                      ? "bg-zinc-800"
-                                      : "bg-neutral-100"
-                                    : !selectedColumn &&
-                                        day.isToday
-                                      ? isDark
-                                        ? "bg-blue-500/5"
-                                        : "bg-blue-50"
-                                      : ""
-                                }`}
-                              >
-                                <button
-                                  onClick={() => {
-                                    setSelectedColumn(
-                                      day.dateStr,
-                                    );
-
-                                    setSelectedRow(routine.id);
-
-                                    setRoutineStatus(
-                                      routine.id,
-                                      day.dateStr,
-                                      status === "done"
-                                        ? "partial"
-                                        : status === "partial"
-                                          ? "not-done"
-                                          : "done",
-                                    );
-                                  }}
-                                  className={`w-5 h-5 rounded-md border flex items-center justify-center mx-auto ${
-                                    status === "done"
-                                      ? "bg-emerald-500 border-emerald-500 text-white"
-                                      : status === "partial"
-                                        ? "bg-amber-500 border-amber-500 text-white"
-                                        : status === "not-done"
-                                          ? "bg-red-500 border-red-500 text-white"
-                                          : isDark
-                                            ? "border-zinc-600 hover:border-zinc-400"
-                                            : "border-neutral-200"
-                                  }`}
-                                >
-                                  {status === "done" && (
-                                    <Check className="size-3" />
-                                  )}
-
-                                  {status === "partial" && (
-                                    <Circle className="size-2 fill-white" />
-                                  )}
-
-                                  {status === "not-done" && (
-                                    <X className="size-3" />
-                                  )}
-                                </button>
-                              </td>
-                            );
-                          })}
-
-                          <td className="px-3 py-2 text-center text-sm font-semibold">
-                            {calcRoutineRange(
-                              routine,
-                              days.map((d) => d.dateStr),
-                            )}
-                            %
-                          </td>
-
-                          {isEditMode && (
-                            <td className="px-3 py-2">
-                              <div className="flex gap-2 justify-center">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() =>
-                                    handleEdit(routine)
-                                  }
-                                >
-                                  <Edit2 className="size-3" />
-                                </Button>
-
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() =>
-                                    deleteRoutine(routine.id)
-                                  }
-                                >
-                                  <Trash2 className="size-3 text-red-500" />
-                                </Button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                      <tr
-                        className={`font-semibold border-t ${
+                      {/* Overflow trigger */}
+                      <button
+                        onClick={() =>
+                          setMenuOpenFor(
+                            menuOpenFor === r.id ? null : r.id,
+                          )
+                        }
+                        className={`flex-shrink-0 p-1.5 rounded-md transition-colors ${
                           isDark
-                            ? "bg-zinc-900 border-zinc-800"
-                            : "bg-neutral-50"
+                            ? "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                            : "text-neutral-500 hover:text-neutral-800 hover:bg-neutral-100"
                         }`}
                       >
-                        <td
-                          className={`px-3 py-3 text-sm sticky left-0 z-10 ${
-                            isDark
-                              ? "bg-zinc-900"
-                              : "bg-neutral-50"
-                          }`}
-                        >
-                          Overall
-                        </td>
+                        <MoreHorizontal className="size-4" />
+                      </button>
 
-                        <td></td>
-                        <td></td>
-
-                        {days.map((day) => (
-                          <td
-                            key={day.date}
-                            className={`text-center text-sm ${
-                              day.isToday
-                                ? isDark
-                                  ? "bg-zinc-800"
-                                  : "bg-blue-50"
-                                : ""
-                            }`}
-                          >
-                            {calcDailyAdherence(day.dateStr)}%
-                          </td>
-                        ))}
-
-                        <td className="text-center text-sm">
-                          {monthAdherence}%
-                        </td>
-
-                        {isEditMode && <td></td>}
-                      </tr>
-                    </tbody>
-                  </table>
+                      {/* Overflow menu */}
+                      {menuOpenFor === r.id && (
+                        <RoutineMenu
+                          routine={r}
+                          isDark={isDark}
+                          onEdit={() => setEditingRoutine(r)}
+                          onArchive={() => setArchivingId(r.id)}
+                          onClose={() => setMenuOpenFor(null)}
+                        />
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
+            </div>
 
-              {/* WEEKLY */}
-              {viewMode === "weekly" && (
-                <div className="max-w-[1180px] mx-auto overflow-x-auto">
-                  <table className="w-full">
-                    <thead
-                      className={`border-b ${
-                        isDark
-                          ? "bg-zinc-950 border-zinc-800"
-                          : "bg-neutral-50"
-                      }`}
+            {/* Archived routines */}
+            {archivedRoutines.length > 0 && (
+              <div className={cardCls}>
+                <button
+                  onClick={() => setArchivedExpanded((v) => !v)}
+                  className="flex items-center justify-between w-full"
+                >
+                  <h3
+                    className={`text-sm font-semibold ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
+                  >
+                    Archived Routines
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-xs ${isDark ? "text-zinc-600" : "text-neutral-400"}`}
                     >
-                      <tr>
-                        <th className="text-left px-4 py-3 text-xs font-semibold">
-                          Block
-                        </th>
+                      {archivedRoutines.length}
+                    </span>
+                    {archivedExpanded ? (
+                      <ChevronUp
+                        className={`size-3.5 ${isDark ? "text-zinc-500" : "text-neutral-400"}`}
+                      />
+                    ) : (
+                      <ChevronDown
+                        className={`size-3.5 ${isDark ? "text-zinc-500" : "text-neutral-400"}`}
+                      />
+                    )}
+                  </div>
+                </button>
 
-                        <th className="text-left px-4 py-3 text-xs font-semibold">
-                          Time
-                        </th>
-
-                        <th className="text-left px-4 py-3 text-xs font-semibold">
-                          Intent
-                        </th>
-
-                        {weekBuckets.map((week, i) => (
-                          <th
-                            key={i}
-                            className="text-center px-4 py-3 text-xs font-semibold"
-                          >
-                            <div>Week {i + 1}</div>
-                            <div className="text-neutral-400 mt-1">
-                              {week[0].date}-
-                              {week[week.length - 1].date}
-                            </div>
-                          </th>
-                        ))}
-
-                        <th className="text-center px-4 py-3 text-xs font-semibold">
-                          Avg %
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {sortedRoutines.map((routine) => (
-                        <tr
-                          key={routine.id}
-                          className={`border-b transition ${
-                            isDark
-                              ? "border-zinc-800 hover:bg-zinc-800/60"
-                              : "hover:bg-neutral-50"
-                          }`}
-                        >
-                          <td className="px-4 py-3 text-sm font-medium">
-                            {routine.block}
-                          </td>
-
-                          <td className="px-4 py-3 text-sm text-neutral-500">
-                            {routine.timeSlot}
-                          </td>
-
-                          <td className="px-4 py-3 text-sm text-neutral-500">
-                            {routine.intent}
-                          </td>
-
-                          {weekBuckets.map((week, i) => (
-                            <td
-                              key={i}
-                              className="px-4 py-3 text-center text-sm"
+                {archivedExpanded && (
+                  <div className="mt-4 space-y-3">
+                    {archivedRoutines.map((r) => (
+                      <div
+                        key={r.id}
+                        className={`rounded-xl border p-3 ${isDark ? "border-zinc-800 bg-zinc-900/40" : "border-neutral-100 bg-neutral-50"}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p
+                              className={`text-sm font-medium leading-tight truncate ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
                             >
-                              {calcRoutineRange(
-                                routine,
-                                week.map((d) => d.dateStr),
-                              )}
-                              %
-                            </td>
-                          ))}
-
-                          <td className="px-4 py-3 text-center text-sm font-semibold">
-                            {calcRoutineRange(
-                              routine,
-                              days.map((d) => d.dateStr),
-                            )}
-                            %
-                          </td>
-                        </tr>
-                      ))}
-
-                      <tr
-                        className={`font-semibold ${
-                          isDark
-                            ? "bg-zinc-950"
-                            : "bg-neutral-50"
-                        }`}
-                      >
-                        <td className="px-4 py-3 text-sm">
-                          Overall
-                        </td>
-
-                        <td></td>
-                        <td></td>
-
-                        {weekBuckets.map((week, i) => (
-                          <td
-                            key={i}
-                            className="px-4 py-3 text-center text-sm"
-                          >
-                            {Math.round(
-                              week.reduce(
-                                (sum, d) =>
-                                  sum +
-                                  calcDailyAdherence(d.dateStr),
-                                0,
-                              ) / week.length,
-                            )}
-                            %
-                          </td>
-                        ))}
-
-                        <td className="px-4 py-3 text-center text-sm">
-                          {monthAdherence}%
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {/* MONTHLY */}
-              {viewMode === "monthly" && (
-                <div className="max-w-[1180px] mx-auto overflow-x-auto">
-                  <table className="w-full">
-                    <thead
-                      className={`border-b ${
-                        isDark
-                          ? "bg-zinc-950 border-zinc-800"
-                          : "bg-neutral-50"
-                      }`}
-                    >
-                      <tr>
-                        <th className="text-left px-4 py-3 text-xs font-semibold">
-                          Block
-                        </th>
-
-                        <th className="text-left px-4 py-3 text-xs font-semibold">
-                          Time
-                        </th>
-
-                        <th className="text-left px-4 py-3 text-xs font-semibold">
-                          Intent
-                        </th>
-
-                        {last6Months.map((m, i) => (
-                          <th
-                            key={i}
-                            className="text-center px-4 py-3 text-xs font-semibold"
-                          >
-                            {m.toLocaleDateString("en-US", {
-                              month: "short",
-                            })}
-                          </th>
-                        ))}
-
-                        <th className="text-center px-4 py-3 text-xs font-semibold">
-                          Avg %
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {sortedRoutines.map((routine) => (
-                        <tr
-                          key={routine.id}
-                          className={`border-b transition ${
-                            isDark
-                              ? "border-zinc-800 hover:bg-zinc-800/60"
-                              : "hover:bg-neutral-50"
-                          }`}
-                        >
-                          <td className="px-4 py-3 text-sm font-medium">
-                            {routine.block}
-                          </td>
-
-                          <td className="px-4 py-3 text-sm text-neutral-500">
-                            {routine.timeSlot}
-                          </td>
-
-                          <td className="px-4 py-3 text-sm text-neutral-500">
-                            {routine.intent}
-                          </td>
-
-                          {last6Months.map((m, i) => {
-                            const year = m.getFullYear();
-                            const month = m.getMonth();
-                            const last = new Date(
-                              year,
-                              month + 1,
-                              0,
-                            ).getDate();
-
-                            const dates = [];
-
-                            for (let d = 1; d <= last; d++) {
-                              dates.push(
-                                new Date(year, month, d)
-                                  .toISOString()
-                                  .split("T")[0],
-                              );
-                            }
-
-                            return (
-                              <td
-                                key={i}
-                                className="px-4 py-3 text-center text-sm"
+                              {r.block}
+                            </p>
+                            {r.startTime && r.endTime && (
+                              <p
+                                className={`text-xs mt-0.5 ${isDark ? "text-zinc-600" : "text-neutral-400"}`}
                               >
-                                {calcRoutineRange(
-                                  routine,
-                                  dates,
-                                )}
-                                %
-                              </td>
-                            );
-                          })}
-
-                          <td className="px-4 py-3 text-center text-sm font-semibold">
-                            —
-                          </td>
-                        </tr>
-                      ))}
-
-                      <tr
-                        className={`font-semibold ${
-                          isDark
-                            ? "bg-zinc-950"
-                            : "bg-neutral-50"
-                        }`}
-                      >
-                        <td className="px-4 py-3 text-sm">
-                          Overall
-                        </td>
-
-                        <td></td>
-                        <td></td>
-
-                        {last6Months.map((_, i) => (
-                          <td
-                            key={i}
-                            className="px-4 py-3 text-center text-sm"
+                                {formatTime(r.startTime)} - {formatTime(r.endTime)}
+                              </p>
+                            )}
+                            <p
+                              className={`text-xs mt-0.5 ${isDark ? "text-zinc-600" : "text-neutral-400"}`}
+                            >
+                              Archived{" "}
+                              {format(
+                                new Date(
+                                  r.effectiveTo! + "T00:00:00",
+                                ),
+                                "d MMM yyyy",
+                              )}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() =>
+                              setRestoringRoutine(r)
+                            }
+                            className={`flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-lg border transition-colors ${
+                              isDark
+                                ? "border-zinc-600 text-zinc-300 hover:border-zinc-400 hover:text-white"
+                                : "border-neutral-300 text-neutral-600 hover:border-neutral-500 hover:text-neutral-900"
+                            }`}
                           >
-                            —
-                          </td>
-                        ))}
-
-                        <td className="px-4 py-3 text-center text-sm">
-                          —
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
+                            Restore
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* ── Add modal ─────────────────────────────────────────────────────────── */}
+      {showAddModal && (
+        <RoutineModal
+          isDark={isDark}
+          title="Add Routine"
+          onSave={addRoutine}
+          onClose={() => setShowAddModal(false)}
+        />
+      )}
+
+      {/* ── Restore modal ─────────────────────────────────────────────────────── */}
+      {restoringRoutine && (
+        <RoutineModal
+          isDark={isDark}
+          title="Restore Routine"
+          initial={{
+            block: restoringRoutine.block,
+            startDate: restoringRoutine.effectiveFrom,
+            startTime: restoringRoutine.startTime ?? "",
+            endTime: restoringRoutine.endTime ?? "",
+            intent: restoringRoutine.intent,
+          }}
+          onSave={(
+            block,
+            startDate,
+            startTime,
+            endTime,
+            intent,
+          ) =>
+            restoreRoutine(
+              restoringRoutine.id,
+              block,
+              startDate,
+              startTime,
+              endTime,
+              intent,
+            )
+          }
+          onClose={() => setRestoringRoutine(null)}
+        />
+      )}
+
+      {/* ── Edit modal ────────────────────────────────────────────────────────── */}
+      {editingRoutine && (
+        <RoutineModal
+          isDark={isDark}
+          title="Edit Routine"
+          initial={{
+            block: editingRoutine.block,
+            startDate: editingRoutine.effectiveFrom,
+            startTime: editingRoutine.startTime ?? "",
+            endTime: editingRoutine.endTime ?? "",
+            intent: editingRoutine.intent,
+          }}
+          onSave={(
+            block,
+            startDate,
+            startTime,
+            endTime,
+            intent,
+          ) =>
+            updateRoutine(
+              editingRoutine.id,
+              block,
+              startDate,
+              startTime,
+              endTime,
+              intent,
+            )
+          }
+          onClose={() => setEditingRoutine(null)}
+        />
+      )}
+
+      {/* ── Archive confirmation ──────────────────────────────────────────────── */}
+      {archivingId && (
+        <ArchiveConfirm
+          isDark={isDark}
+          onConfirm={() => archiveRoutine(archivingId)}
+          onClose={() => setArchivingId(null)}
+        />
+      )}
     </div>
   );
 }

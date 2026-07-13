@@ -6,25 +6,7 @@ import * as kv from "./kv_store.tsx";
 
 const app = new Hono();
 
-// Helper to decode JWT and extract user info (without full verification for ES256 compatibility)
-function decodeJWT(token: string): any {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) {
-      return null;
-    }
-
-    // Decode the payload (second part)
-    const payload = parts[1];
-    const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    return JSON.parse(decoded);
-  } catch (error) {
-    console.log('JWT decode error:', error);
-    return null;
-  }
-}
-
-// Helper to get authenticated user from request
+// Helper to get authenticated user from request using Supabase auth
 async function getAuthenticatedUser(c: any) {
   const authHeader = c.req.header('Authorization');
   console.log('[AUTH] Authorization header present:', !!authHeader);
@@ -38,41 +20,45 @@ async function getAuthenticatedUser(c: any) {
   console.log('[AUTH] Token length:', token.length);
   console.log('[AUTH] Token preview:', token.substring(0, 50) + '...');
 
-  // Decode JWT to extract user info
-  const payload = decodeJWT(token);
-  console.log('[AUTH] Decoded payload:', payload ? 'success' : 'failed');
+  // Use Supabase client to verify the token (supports ES256)
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_ANON_KEY')!,
+    {
+      global: {
+        headers: {
+          Authorization: authHeader
+        }
+      }
+    }
+  );
 
-  if (!payload) {
-    console.log('[AUTH] Failed to decode JWT token');
-    return null;
-  }
+  try {
+    // Verify token by getting user
+    const { data: { user }, error } = await supabase.auth.getUser(token);
 
-  if (!payload.sub) {
-    console.log('[AUTH] No user ID (sub) in token payload');
-    console.log('[AUTH] Payload keys:', Object.keys(payload));
-    return null;
-  }
-
-  // Check token expiration
-  if (payload.exp) {
-    const now = Date.now() / 1000;
-    const timeUntilExpiry = payload.exp - now;
-    console.log('[AUTH] Token expires in:', Math.floor(timeUntilExpiry / 60), 'minutes');
-
-    if (timeUntilExpiry < 0) {
-      console.log('[AUTH] Token expired');
+    if (error) {
+      console.log('[AUTH] Token verification error:', error.message);
       return null;
     }
+
+    if (!user) {
+      console.log('[AUTH] No user found for token');
+      return null;
+    }
+
+    console.log('[AUTH] ✓ Authenticated user:', user.id, user.email);
+
+    // Return user object in expected format
+    return {
+      id: user.id,
+      email: user.email || '',
+      user_metadata: user.user_metadata || {}
+    };
+  } catch (error) {
+    console.log('[AUTH] Exception during token verification:', error);
+    return null;
   }
-
-  console.log('[AUTH] ✓ Authenticated user:', payload.sub, payload.email);
-
-  // Return user object in expected format
-  return {
-    id: payload.sub,
-    email: payload.email,
-    user_metadata: payload.user_metadata || {}
-  };
 }
 
 // Enable logger
@@ -367,6 +353,343 @@ app.post("/make-server-40b8c081/journal", async (c) => {
   } catch (error) {
     console.log(`Error updating journal entries: ${error}`);
     return c.json({ error: 'Failed to update journal entries' }, 500);
+  }
+});
+
+// ============================================
+// RESEARCH LAB ROUTES
+// ============================================
+
+// Helper to create Supabase client with user auth
+function createAuthClient(authToken: string) {
+  return createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_ANON_KEY')!,
+    {
+      global: {
+        headers: {
+          Authorization: `Bearer ${authToken}`
+        }
+      }
+    }
+  );
+}
+
+// Get or create market session for a date
+app.get("/make-server-40b8c081/research-lab/session/:date", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const sessionDate = c.req.param('date');
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    // Try to get existing session
+    let { data: session, error: sessionError } = await supabase
+      .from('market_sessions')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('session_date', sessionDate)
+      .single();
+
+    // If no session exists, create one
+    if (sessionError && sessionError.code === 'PGRST116') {
+      const { data: newSession, error: createError } = await supabase
+        .from('market_sessions')
+        .insert({
+          user_id: user.id,
+          session_date: sessionDate,
+          market: 'Nifty',
+          worth_revisiting: false
+        })
+        .select()
+        .single();
+
+      if (createError) {
+        console.log(`Error creating session: ${createError.message}`);
+        return c.json({ error: 'Failed to create session' }, 500);
+      }
+
+      session = newSession;
+    } else if (sessionError) {
+      console.log(`Error fetching session: ${sessionError.message}`);
+      return c.json({ error: 'Failed to fetch session' }, 500);
+    }
+
+    // Get context charts
+    const { data: contextCharts, error: chartsError } = await supabase
+      .from('session_context_charts')
+      .select('*')
+      .eq('session_id', session.id)
+      .order('sort_order');
+
+    // Get observations with their charts
+    const { data: observations, error: obsError } = await supabase
+      .from('trade_observations')
+      .select(`
+        *,
+        charts:trade_observation_charts(*)
+      `)
+      .eq('session_id', session.id)
+      .order('trade_time')
+      .order('display_order');
+
+    if (obsError) {
+      console.log(`Error fetching observations: ${obsError.message}`);
+    }
+
+    return c.json({
+      session,
+      context_charts: contextCharts || [],
+      observations: observations || []
+    });
+  } catch (error) {
+    console.log(`Error in session endpoint: ${error}`);
+    return c.json({ error: 'Failed to fetch session data' }, 500);
+  }
+});
+
+// Create new observation
+app.post("/make-server-40b8c081/research-lab/observations", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const observationData = await c.req.json();
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { data: observation, error } = await supabase
+      .from('trade_observations')
+      .insert(observationData)
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error creating observation: ${error.message}`);
+      return c.json({ error: 'Failed to create observation' }, 500);
+    }
+
+    return c.json({ observation });
+  } catch (error) {
+    console.log(`Error in create observation: ${error}`);
+    return c.json({ error: 'Failed to create observation' }, 500);
+  }
+});
+
+// Update observation
+app.put("/make-server-40b8c081/research-lab/observations/:id", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const observationId = c.req.param('id');
+    const updates = await c.req.json();
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { data: observation, error } = await supabase
+      .from('trade_observations')
+      .update(updates)
+      .eq('id', observationId)
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error updating observation: ${error.message}`);
+      return c.json({ error: 'Failed to update observation' }, 500);
+    }
+
+    return c.json({ observation });
+  } catch (error) {
+    console.log(`Error in update observation: ${error}`);
+    return c.json({ error: 'Failed to update observation' }, 500);
+  }
+});
+
+// Delete observation
+app.delete("/make-server-40b8c081/research-lab/observations/:id", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const observationId = c.req.param('id');
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { error } = await supabase
+      .from('trade_observations')
+      .delete()
+      .eq('id', observationId);
+
+    if (error) {
+      console.log(`Error deleting observation: ${error.message}`);
+      return c.json({ error: 'Failed to delete observation' }, 500);
+    }
+
+    return c.json({ success: true });
+  } catch (error) {
+    console.log(`Error in delete observation: ${error}`);
+    return c.json({ error: 'Failed to delete observation' }, 500);
+  }
+});
+
+// Add chart to observation
+app.post("/make-server-40b8c081/research-lab/observation-charts", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const chartData = await c.req.json();
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { data: chart, error } = await supabase
+      .from('trade_observation_charts')
+      .insert(chartData)
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error creating chart: ${error.message}`);
+      return c.json({ error: 'Failed to create chart' }, 500);
+    }
+
+    return c.json({ chart });
+  } catch (error) {
+    console.log(`Error in create chart: ${error}`);
+    return c.json({ error: 'Failed to create chart' }, 500);
+  }
+});
+
+// Delete observation chart
+app.delete("/make-server-40b8c081/research-lab/observation-charts/:id", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const chartId = c.req.param('id');
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { error } = await supabase
+      .from('trade_observation_charts')
+      .delete()
+      .eq('id', chartId);
+
+    if (error) {
+      console.log(`Error deleting chart: ${error.message}`);
+      return c.json({ error: 'Failed to delete chart' }, 500);
+    }
+
+    return c.json({ success: true });
+  } catch (error) {
+    console.log(`Error in delete chart: ${error}`);
+    return c.json({ error: 'Failed to delete chart' }, 500);
+  }
+});
+
+// Add session context chart
+app.post("/make-server-40b8c081/research-lab/session-context-charts", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const chartData = await c.req.json();
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { data: chart, error } = await supabase
+      .from('session_context_charts')
+      .insert(chartData)
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error creating context chart: ${error.message}`);
+      return c.json({ error: 'Failed to create context chart' }, 500);
+    }
+
+    return c.json({ chart });
+  } catch (error) {
+    console.log(`Error in create context chart: ${error}`);
+    return c.json({ error: 'Failed to create context chart' }, 500);
+  }
+});
+
+// Delete session context chart
+app.delete("/make-server-40b8c081/research-lab/session-context-charts/:id", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const chartId = c.req.param('id');
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { error } = await supabase
+      .from('session_context_charts')
+      .delete()
+      .eq('id', chartId);
+
+    if (error) {
+      console.log(`Error deleting context chart: ${error.message}`);
+      return c.json({ error: 'Failed to delete context chart' }, 500);
+    }
+
+    return c.json({ success: true });
+  } catch (error) {
+    console.log(`Error in delete context chart: ${error}`);
+    return c.json({ error: 'Failed to delete context chart' }, 500);
+  }
+});
+
+// Update session notes
+app.put("/make-server-40b8c081/research-lab/session/:id", async (c) => {
+  try {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const sessionId = c.req.param('id');
+    const updates = await c.req.json();
+    const authToken = c.req.header('Authorization')?.replace('Bearer ', '') || '';
+    const supabase = createAuthClient(authToken);
+
+    const { data: session, error } = await supabase
+      .from('market_sessions')
+      .update(updates)
+      .eq('id', sessionId)
+      .select()
+      .single();
+
+    if (error) {
+      console.log(`Error updating session: ${error.message}`);
+      return c.json({ error: 'Failed to update session' }, 500);
+    }
+
+    return c.json({ session });
+  } catch (error) {
+    console.log(`Error in update session: ${error}`);
+    return c.json({ error: 'Failed to update session' }, 500);
   }
 });
 

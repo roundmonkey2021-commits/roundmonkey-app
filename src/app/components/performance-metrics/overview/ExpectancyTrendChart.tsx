@@ -151,7 +151,7 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart
-              data={chartData}
+              data={chartData.filter((d, i, arr) => d.period != null && arr.findIndex(x => x.period === d.period) === i)}
               margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
             >
               <defs>

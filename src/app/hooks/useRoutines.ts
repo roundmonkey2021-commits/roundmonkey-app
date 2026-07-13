@@ -1,13 +1,31 @@
-import { create } from 'zustand';
-import { supabase } from '../lib/supabase';
+import { create } from "zustand";
+import { supabase } from "../lib/supabase";
+
+export interface RoutineCompletion {
+  status: "done" | "partial" | "not-done";
+  reason?: string;
+  notes?: string;
+}
 
 export interface Routine {
   id: string;
   block: string;
+
+  // Legacy (temporary)
   timeSlot: string;
+
+  // New scheduling model
+  startTime: string | null;
+  endTime: string | null;
+  durationMinutes: number | null;
+
   intent: string;
-  completedDates: { [date: string]: 'done' | 'partial' | 'not-done' };
-  createdAt: string;
+
+  effectiveFrom: string;
+  effectiveTo: string | null;
+
+  completedDates?: Record<string, RoutineCompletion>;
+  createdAt?: string;
 }
 
 // Database row types (snake_case)
@@ -15,8 +33,18 @@ interface RoutineRow {
   id: string;
   user_id: string;
   block: string;
+
   time_slot: string;
+
+  start_time: string | null;
+  end_time: string | null;
+  duration_minutes: number | null;
+
   intent: string;
+
+  effective_from: string;
+  effective_to: string | null;
+
   created_at: string;
   updated_at: string;
 }
@@ -26,7 +54,9 @@ interface CompletionRow {
   routine_id: string;
   user_id: string;
   date: string;
-  status: 'done' | 'partial' | 'not-done';
+  status: "done" | "partial" | "not-done";
+  reason?: string;
+  notes?: string;
   created_at: string;
 }
 
@@ -34,337 +64,548 @@ interface RoutinesState {
   routines: Routine[];
   isLoading: boolean;
   loadRoutines: () => Promise<void>;
-  addRoutine: (block: string, timeSlot: string, intent: string) => Promise<void>;
-  updateRoutine: (id: string, block: string, timeSlot: string, intent: string) => Promise<void>;
-  deleteRoutine: (id: string) => Promise<void>;
-  toggleRoutineDay: (routineId: string, date: string) => Promise<void>;
-  setRoutineStatus: (routineId: string, date: string, status: 'done' | 'partial' | 'not-done' | null) => Promise<void>;
+  addRoutine: (
+    block: string,
+    startDate: string,
+    startTime: string,
+    endTime: string,
+    intent: string,
+  ) => Promise<void>;
+  updateRoutine: (
+    id: string,
+    block: string,
+    startDate: string,
+    startTime: string,
+    endTime: string,
+    intent: string,
+  ) => Promise<void>;
+  archiveRoutine: (id: string) => Promise<void>;
+  restoreRoutine: (
+    id: string,
+    block: string,
+    startDate: string,
+    startTime: string,
+    endTime: string,
+    intent: string,
+  ) => Promise<void>;
+  toggleRoutineDay: (
+    routineId: string,
+    date: string,
+  ) => Promise<void>;
+  setRoutineStatus: (
+    routineId: string,
+    date: string,
+    status: "done" | "partial" | "not-done" | null,
+    reason?: string,
+    notes?: string,
+  ) => Promise<void>;
   clearAllRoutines: () => Promise<void>;
   deduplicateRoutines: () => Promise<void>;
 }
+function calculateDuration(
+  startTime: string,
+  endTime: string,
+): number {
+  const [startHour, startMinute] = startTime
+    .split(":")
+    .map(Number);
 
-export const useRoutines = create<RoutinesState>()((set, get) => ({
-  routines: [],
-  isLoading: false,
+  const [endHour, endMinute] = endTime.split(":").map(Number);
 
-  loadRoutines: async () => {
-    set({ isLoading: true });
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
+  const start = startHour * 60 + startMinute;
 
-      // Load routines
-      const { data: routinesData, error: routinesError } = await supabase
-        .from('routines')
-        .select('*')
-        .order('created_at', { ascending: true });
+  const end = endHour * 60 + endMinute;
 
-      if (routinesError) throw routinesError;
+  return Math.max(0, end - start);
+}
+export const useRoutines = create<RoutinesState>()(
+  (set, get) => ({
+    routines: [],
+    isLoading: false,
 
-      // Load all completions
-      const { data: completionsData, error: completionsError } = await supabase
-        .from('routine_completions')
-        .select('*');
+    loadRoutines: async () => {
+      set({ isLoading: true });
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.user)
+          throw new Error("Not authenticated");
+        const user = session.user;
 
-      if (completionsError) throw completionsError;
+        const { data: routinesData, error: routinesError } =
+          await supabase
+            .from("routines")
+            .select("*")
+            .order("created_at", { ascending: true });
 
-      // Transform to frontend format
-      const routines: Routine[] = (routinesData || []).map((row: RoutineRow) => {
-        // Build completedDates object from completions
-        const completedDates: { [date: string]: 'done' | 'partial' | 'not-done' } = {};
+        if (routinesError) throw routinesError;
 
-        (completionsData || [])
-          .filter((c: CompletionRow) => c.routine_id === row.id)
-          .forEach((c: CompletionRow) => {
-            completedDates[c.date] = c.status;
-          });
+        const {
+          data: completionsData,
+          error: completionsError,
+        } = await supabase
+          .from("routine_completions")
+          .select("*");
 
-        return {
-          id: row.id,
-          block: row.block,
-          timeSlot: row.time_slot,
-          intent: row.intent,
-          completedDates,
-          createdAt: row.created_at,
-        };
-      });
+        if (completionsError) throw completionsError;
 
-      set({ routines });
-    } catch (error) {
-      console.error('Error loading routines:', error);
-      set({ routines: [] });
-    } finally {
-      set({ isLoading: false });
-    }
-  },
+        const routines: Routine[] = (routinesData || []).map(
+          (row: RoutineRow) => {
+            const completedDates: Record<
+              string,
+              RoutineCompletion
+            > = {};
 
-  addRoutine: async (block: string, timeSlot: string, intent: string) => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
+            (completionsData || [])
+              .filter(
+                (c: CompletionRow) => c.routine_id === row.id,
+              )
+              .forEach((c: CompletionRow) => {
+                completedDates[c.date] = {
+                  status: c.status,
+                  reason: c.reason ?? undefined,
+                  notes: c.notes ?? undefined,
+                };
+              });
 
-      // Check for duplicates
-      const { routines } = get();
-      const exists = routines.some(
-        (routine) => routine.block.toLowerCase() === block.toLowerCase()
-      );
+            return {
+              id: row.id,
+              block: row.block,
 
-      if (exists) {
-        console.warn('Routine with this block already exists');
-        return;
+              // Legacy
+              timeSlot: row.time_slot,
+
+              // New scheduling
+              startTime: row.start_time,
+              endTime: row.end_time,
+              durationMinutes: row.duration_minutes,
+
+              intent: row.intent,
+              completedDates,
+              createdAt: row.created_at,
+              effectiveFrom: row.effective_from,
+              effectiveTo: row.effective_to,
+            };
+          },
+        );
+
+        set({ routines });
+      } catch (error) {
+        console.error("Error loading routines:", error);
+        set({ routines: [] });
+      } finally {
+        set({ isLoading: false });
       }
+    },
 
-      const newRoutineId = `routine-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    addRoutine: async (
+      block: string,
+      startDate: string,
+      startTime: string,
+      endTime: string,
+      intent: string,
+    ) => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) throw new Error("Not authenticated");
 
-      // Insert into database
-      const { error } = await supabase
-        .from('routines')
-        .insert([{
-          id: newRoutineId,
-          user_id: user.id,
-          block,
-          time_slot: timeSlot,
-          intent,
-        }]);
-
-      if (error) throw error;
-
-      // Update local state
-      const newRoutine: Routine = {
-        id: newRoutineId,
-        block,
-        timeSlot,
-        intent,
-        completedDates: {},
-        createdAt: new Date().toISOString(),
-      };
-
-      set((state) => ({
-        routines: [...state.routines, newRoutine],
-      }));
-    } catch (error) {
-      console.error('Error adding routine:', error);
-      throw error;
-    }
-  },
-
-  updateRoutine: async (id: string, block: string, timeSlot: string, intent: string) => {
-    try {
-      const { error } = await supabase
-        .from('routines')
-        .update({
-          block,
-          time_slot: timeSlot,
-          intent,
-        })
-        .eq('id', id);
-
-      if (error) throw error;
-
-      // Update local state
-      set((state) => ({
-        routines: state.routines.map((routine) =>
-          routine.id === id
-            ? { ...routine, block, timeSlot, intent }
-            : routine
-        ),
-      }));
-    } catch (error) {
-      console.error('Error updating routine:', error);
-      throw error;
-    }
-  },
-
-  deleteRoutine: async (id: string) => {
-    try {
-      // Delete routine (completions will cascade delete)
-      const { error } = await supabase
-        .from('routines')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-
-      // Update local state
-      set((state) => ({
-        routines: state.routines.filter((r) => r.id !== id),
-      }));
-    } catch (error) {
-      console.error('Error deleting routine:', error);
-      throw error;
-    }
-  },
-
-  toggleRoutineDay: async (routineId: string, date: string) => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
-
-      const routine = get().routines.find((r) => r.id === routineId);
-      if (!routine) return;
-
-      const currentStatus = routine.completedDates[date];
-      let newStatus: 'done' | 'partial' | 'not-done' | null = null;
-
-      // Cycle through: not-done → done → partial → (remove/not-done)
-      if (!currentStatus || currentStatus === 'not-done') {
-        newStatus = 'done';
-      } else if (currentStatus === 'done') {
-        newStatus = 'partial';
-      } else if (currentStatus === 'partial') {
-        newStatus = null; // Remove = not-done
-      }
-
-      if (newStatus) {
-        // Upsert completion
-        const { error } = await supabase
-          .from('routine_completions')
-          .upsert({
-            routine_id: routineId,
-            user_id: user.id,
-            date,
-            status: newStatus,
-          }, {
-            onConflict: 'routine_id,date'
-          });
-
-        if (error) throw error;
-      } else {
-        // Delete completion
-        const { error } = await supabase
-          .from('routine_completions')
-          .delete()
-          .eq('routine_id', routineId)
-          .eq('date', date);
-
-        if (error) throw error;
-      }
-
-      // Update local state
-      set((state) => ({
-        routines: state.routines.map((routine) => {
-          if (routine.id === routineId) {
-            const newCompletedDates = { ...routine.completedDates };
-            if (newStatus) {
-              newCompletedDates[date] = newStatus;
-            } else {
-              delete newCompletedDates[date];
-            }
-            return { ...routine, completedDates: newCompletedDates };
-          }
-          return routine;
-        }),
-      }));
-    } catch (error) {
-      console.error('Error toggling routine day:', error);
-      throw error;
-    }
-  },
-
-  setRoutineStatus: async (routineId: string, date: string, status: 'done' | 'partial' | 'not-done' | null) => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
-
-      if (status) {
-        // Upsert completion
-        const { error } = await supabase
-          .from('routine_completions')
-          .upsert({
-            routine_id: routineId,
-            user_id: user.id,
-            date,
-            status,
-          }, {
-            onConflict: 'routine_id,date'
-          });
-
-        if (error) throw error;
-      } else {
-        // Delete completion
-        const { error } = await supabase
-          .from('routine_completions')
-          .delete()
-          .eq('routine_id', routineId)
-          .eq('date', date);
-
-        if (error) throw error;
-      }
-
-      // Update local state
-      set((state) => ({
-        routines: state.routines.map((routine) => {
-          if (routine.id === routineId) {
-            const newCompletedDates = { ...routine.completedDates };
-            if (status) {
-              newCompletedDates[date] = status;
-            } else {
-              delete newCompletedDates[date];
-            }
-            return { ...routine, completedDates: newCompletedDates };
-          }
-          return routine;
-        }),
-      }));
-    } catch (error) {
-      console.error('Error setting routine status:', error);
-      throw error;
-    }
-  },
-
-  clearAllRoutines: async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
-
-      // Delete all routines (completions cascade)
-      const { error } = await supabase
-        .from('routines')
-        .delete()
-        .eq('user_id', user.id);
-
-      if (error) throw error;
-
-      set({ routines: [] });
-    } catch (error) {
-      console.error('Error clearing routines:', error);
-      throw error;
-    }
-  },
-
-  deduplicateRoutines: async () => {
-    try {
-      const { routines } = get();
-      const seen = new Map<string, Routine>();
-      const toKeep: string[] = [];
-      const toDelete: string[] = [];
-
-      // Identify duplicates
-      routines.forEach((routine) => {
-        const key = routine.block.toLowerCase();
-        if (!seen.has(key)) {
-          seen.set(key, routine);
-          toKeep.push(routine.id);
-        } else {
-          toDelete.push(routine.id);
+        const { routines } = get();
+        const exists = routines.some(
+          (routine) =>
+            routine.effectiveTo === null &&
+            routine.block.toLowerCase() === block.toLowerCase(),
+        );
+        if (exists) {
+          console.warn(
+            "An active routine with this block name already exists",
+          );
+          return;
         }
-      });
+        const timeSlot = `${startTime} - ${endTime}`;
+        const durationMinutes = calculateDuration(
+          startTime,
+          endTime,
+        );
+        const newRoutineId = `routine-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-      // Delete duplicates
-      if (toDelete.length > 0) {
         const { error } = await supabase
-          .from('routines')
-          .delete()
-          .in('id', toDelete);
+          .from("routines")
+          .insert([
+            {
+              id: newRoutineId,
+              user_id: user.id,
+
+              block,
+
+              // Legacy (temporary)
+              time_slot: timeSlot,
+
+              // New scheduling
+              start_time: startTime,
+              end_time: endTime,
+              duration_minutes: durationMinutes,
+
+              intent,
+              effective_from: startDate,
+            },
+          ]);
 
         if (error) throw error;
-      }
 
-      // Update local state
-      set({ routines: Array.from(seen.values()) });
-    } catch (error) {
-      console.error('Error deduplicating routines:', error);
-      throw error;
-    }
-  },
-}));
+        set((state) => ({
+          routines: [
+            ...state.routines,
+            {
+              id: newRoutineId,
+
+              block,
+
+              // Legacy
+              timeSlot,
+
+              // New scheduling
+              startTime,
+              endTime,
+              durationMinutes,
+
+              intent,
+
+              completedDates: {},
+              createdAt: new Date().toISOString(),
+              effectiveFrom: startDate,
+              effectiveTo: null,
+            },
+          ],
+        }));
+      } catch (error) {
+        console.error("Error adding routine:", error);
+        throw error;
+      }
+    },
+
+    updateRoutine: async (
+      id: string,
+      block: string,
+      startDate: string,
+      startTime: string,
+      endTime: string,
+      intent: string,
+    ) => {
+      try {
+        const timeSlot = `${startTime} - ${endTime}`;
+        const durationMinutes = calculateDuration(
+          startTime,
+          endTime,
+        );
+
+        const { error } = await supabase
+          .from("routines")
+          .update({
+            block,
+
+            // Legacy
+            time_slot: timeSlot,
+
+            // New scheduling
+            start_time: startTime,
+            end_time: endTime,
+            duration_minutes: durationMinutes,
+
+            effective_from: startDate,
+
+            intent,
+          })
+          .eq("id", id);
+
+        if (error) throw error;
+
+        set((state) => ({
+          routines: state.routines.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+
+                  block,
+
+                  // Legacy
+                  timeSlot,
+
+                  // New scheduling
+                  startTime,
+                  endTime,
+                  durationMinutes,
+                  effectiveFrom: startDate,
+                  intent,
+                }
+              : r,
+          ),
+        }));
+      } catch (error) {
+        console.error("Error updating routine:", error);
+        throw error;
+      }
+    },
+
+    archiveRoutine: async (id: string) => {
+      try {
+        const today = new Date().toISOString().split("T")[0];
+
+        const { error } = await supabase
+          .from("routines")
+          .update({ effective_to: today })
+          .eq("id", id);
+
+        if (error) throw error;
+
+        set((state) => ({
+          routines: state.routines.map((r) =>
+            r.id === id ? { ...r, effectiveTo: today } : r,
+          ),
+        }));
+      } catch (error) {
+        console.error("Error archiving routine:", error);
+        throw error;
+      }
+    },
+
+    restoreRoutine: async (
+      id: string,
+      block: string,
+      startDate: string,
+      startTime: string,
+      endTime: string,
+      intent: string,
+    ) => {
+      try {
+        const timeSlot = `${startTime} - ${endTime}`;
+        const durationMinutes = calculateDuration(
+          startTime,
+          endTime,
+        );
+        const { error } = await supabase
+          .from("routines")
+          .update({
+            block,
+
+            // Legacy
+            time_slot: timeSlot,
+
+            // New scheduling
+            start_time: startTime,
+            end_time: endTime,
+            duration_minutes: durationMinutes,
+
+            effective_from: startDate,
+            effective_to: null,
+
+            intent,
+          })
+          .eq("id", id);
+
+        if (error) throw error;
+
+        set((state) => ({
+          routines: state.routines.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+
+                  block,
+
+                  // Legacy
+                  timeSlot,
+
+                  // New scheduling
+                  startTime,
+                  endTime,
+                  durationMinutes,
+
+                  effectiveFrom: startDate,
+                  effectiveTo: null,
+
+                  intent,
+                }
+              : r,
+          ),
+        }));
+      } catch (error) {
+        console.error("Error restoring routine:", error);
+        throw error;
+      }
+    },
+
+    toggleRoutineDay: async (
+      routineId: string,
+      date: string,
+    ) => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) throw new Error("Not authenticated");
+
+        const routine = get().routines.find(
+          (r) => r.id === routineId,
+        );
+        if (!routine) return;
+
+        const current = routine.completedDates[date];
+        const currentStatus = current?.status;
+        let newStatus: "done" | "partial" | "not-done" | null =
+          null;
+
+        if (!currentStatus || currentStatus === "not-done") {
+          newStatus = "done";
+        } else if (currentStatus === "done") {
+          newStatus = "partial";
+        } else if (currentStatus === "partial") {
+          newStatus = null;
+        }
+
+        if (newStatus) {
+          const { error } = await supabase
+            .from("routine_completions")
+            .upsert(
+              {
+                routine_id: routineId,
+                user_id: user.id,
+                date,
+                status: newStatus,
+              },
+              { onConflict: "routine_id,date" },
+            );
+          if (error) throw error;
+        } else {
+          const { error } = await supabase
+            .from("routine_completions")
+            .delete()
+            .eq("routine_id", routineId)
+            .eq("date", date);
+          if (error) throw error;
+        }
+
+        set((state) => ({
+          routines: state.routines.map((r) => {
+            if (r.id !== routineId) return r;
+            const next = { ...r.completedDates };
+            if (newStatus) {
+              next[date] = { status: newStatus };
+            } else {
+              delete next[date];
+            }
+            return { ...r, completedDates: next };
+          }),
+        }));
+      } catch (error) {
+        console.error("Error toggling routine day:", error);
+        throw error;
+      }
+    },
+
+    setRoutineStatus: async (
+      routineId: string,
+      date: string,
+      status: "done" | "partial" | "not-done" | null,
+      reason?: string,
+      notes?: string,
+    ) => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) throw new Error("Not authenticated");
+
+        if (status) {
+          const { error } = await supabase
+            .from("routine_completions")
+            .upsert(
+              {
+                routine_id: routineId,
+                user_id: user.id,
+                date,
+                status,
+                reason: reason ?? null,
+                notes: notes ?? null,
+              },
+              { onConflict: "routine_id,date" },
+            );
+          if (error) throw error;
+        } else {
+          const { error } = await supabase
+            .from("routine_completions")
+            .delete()
+            .eq("routine_id", routineId)
+            .eq("date", date);
+          if (error) throw error;
+        }
+
+        set((state) => ({
+          routines: state.routines.map((r) => {
+            if (r.id !== routineId) return r;
+            const next = { ...r.completedDates };
+            if (status) {
+              next[date] = { status, reason, notes };
+            } else {
+              delete next[date];
+            }
+            return { ...r, completedDates: next };
+          }),
+        }));
+      } catch (error) {
+        console.error("Error setting routine status:", error);
+        throw error;
+      }
+    },
+
+    clearAllRoutines: async () => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) throw new Error("Not authenticated");
+        const { error } = await supabase
+          .from("routines")
+          .delete()
+          .eq("user_id", user.id);
+        if (error) throw error;
+        set({ routines: [] });
+      } catch (error) {
+        console.error("Error clearing routines:", error);
+        throw error;
+      }
+    },
+
+    deduplicateRoutines: async () => {
+      try {
+        const { routines } = get();
+        const seen = new Map<string, Routine>();
+        const toDelete: string[] = [];
+
+        routines.forEach((routine) => {
+          const key = routine.block.toLowerCase();
+          if (!seen.has(key)) {
+            seen.set(key, routine);
+          } else {
+            toDelete.push(routine.id);
+          }
+        });
+
+        if (toDelete.length > 0) {
+          const { error } = await supabase
+            .from("routines")
+            .delete()
+            .in("id", toDelete);
+          if (error) throw error;
+        }
+
+        set({ routines: Array.from(seen.values()) });
+      } catch (error) {
+        console.error("Error deduplicating routines:", error);
+        throw error;
+      }
+    },
+  }),
+);

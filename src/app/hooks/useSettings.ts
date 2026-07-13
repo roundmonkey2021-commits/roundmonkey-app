@@ -54,10 +54,10 @@ export const useSettings = create<SettingsStore>()((set, get) => ({
 
   loadSettings: async () => {
     set({ isLoading: true });
-    console.log('Loading settings from Supabase...');
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) throw new Error('Not authenticated');
+      const user = session.user;
 
       const key = `user:${user.id}:settings`;
       const { data, error } = await supabase

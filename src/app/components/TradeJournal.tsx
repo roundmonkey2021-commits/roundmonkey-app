@@ -20,6 +20,11 @@ import {
   Calendar,
   Info,
   RefreshCw,
+  ZoomIn,
+  ZoomOut,
+  X as XIcon,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -119,6 +124,7 @@ interface TradeFormData {
   optionType: "call" | "put";
   strikePrice: string;
   expiryDate: string;
+  tradeBasedOn?: string;
   action: "buy" | "sell";
   quantity: string;
   entryPremium: string;
@@ -184,6 +190,7 @@ export function TradeJournal() {
           day: today.toLocaleDateString("en-US", {
             weekday: "long",
           }),
+          tradeBasedOn: "nifty",
           entryTime: "09:15",
           assetClass: "Index",
           instrument: "Options",
@@ -256,6 +263,12 @@ export function TradeJournal() {
     const loadedExitEmotions = getAllEmotions("exit");
     const loadedPostExitEmotions = getAllEmotions("postExit");
 
+    console.log("=== EMOTIONS LOADED ===");
+    console.log("Entry emotions:", loadedEntryEmotions.length, loadedEntryEmotions.map(e => e.type));
+    console.log("In-Trade emotions:", loadedInTradeEmotions.length, loadedInTradeEmotions.map(e => e.type));
+    console.log("Exit emotions:", loadedExitEmotions.length, loadedExitEmotions.map(e => e.type));
+    console.log("Post-Exit emotions:", loadedPostExitEmotions.length, loadedPostExitEmotions.map(e => e.type));
+
     setEntryEmotions(loadedEntryEmotions);
     setInTradeEmotions(loadedInTradeEmotions);
     setExitEmotions(loadedExitEmotions);
@@ -289,8 +302,62 @@ export function TradeJournal() {
 
   // Chart attachments state
   const [symbolChart, setSymbolChart] = useState<string>("");
+  const [giftNiftyChart, setGiftNiftyChart] = useState<string>("");
   const [callChart, setCallChart] = useState<string>("");
   const [putChart, setPutChart] = useState<string>("");
+
+  // Paste target ref so the global paste handler knows which slot to fill
+  const pasteChartTargetRef = useRef<"symbol" | "gift" | "call" | "put" | null>(null);
+
+  // Global paste listener — reads pasteChartTargetRef to route clipboard image
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const target = pasteChartTargetRef.current;
+      if (!target) return;
+      const items = Array.from(e.clipboardData?.items ?? []);
+      const imageItem = items.find(i => i.type.startsWith("image/"));
+      if (!imageItem) return;
+      const file = imageItem.getAsFile();
+      if (file) handleChartUpload(file, target);
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, []);
+
+  // Lightbox for chart preview
+  const [tjLightbox, setTjLightbox] = useState<{ images: { url: string; label: string }[]; index: number } | null>(null);
+  const [tjLbZoom, setTjLbZoom] = useState(1);
+  const [tjLbPan, setTjLbPan] = useState({ x: 0, y: 0 });
+  const tjLbDragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
+
+  useEffect(() => { setTjLbZoom(1); setTjLbPan({ x: 0, y: 0 }); }, [tjLightbox?.index]);
+
+  useEffect(() => {
+    if (!tjLightbox) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTjLightbox(null);
+      else if (e.key === "ArrowLeft") setTjLightbox(prev => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null);
+      else if (e.key === "ArrowRight") setTjLightbox(prev => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null);
+      else if (e.key === "+" || e.key === "=") setTjLbZoom(z => Math.min(z + 0.5, 5));
+      else if (e.key === "-") setTjLbZoom(z => { const next = Math.max(z - 0.5, 1); if (next === 1) setTjLbPan({ x: 0, y: 0 }); return next; });
+      else if (e.key === "0") { setTjLbZoom(1); setTjLbPan({ x: 0, y: 0 }); }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [tjLightbox]);
+
+  // Helper to open lightbox for chart thumbnails
+  const openTjLightbox = (clickedKey: "symbol" | "gift" | "call" | "put") => {
+    const slots: { key: "symbol" | "gift" | "call" | "put"; label: string; url: string | null }[] = [
+      { key: "symbol", label: "Symbol Chart",      url: symbolChart    || null },
+      { key: "gift",   label: "Gift Nifty Chart",  url: giftNiftyChart || null },
+      { key: "call",   label: "Call Option Chart",  url: callChart      || null },
+      { key: "put",    label: "Put Option Chart",   url: putChart       || null },
+    ];
+    const imgs = slots.filter(s => s.url).map(s => ({ url: s.url!, label: s.label }));
+    const idx = imgs.findIndex(img => img.label === slots.find(s => s.key === clickedKey)?.label);
+    if (imgs.length > 0) setTjLightbox({ images: imgs, index: idx >= 0 ? idx : 0 });
+  };
 
   // Warn user before closing/refreshing page with unsaved changes
   useEffect(() => {
@@ -400,6 +467,8 @@ export function TradeJournal() {
             tradeToEdit.strikePrice.toString(),
           );
           setValue("expiryDate", tradeToEdit.expiryDate);
+          setValue("tradeBasedOn", tradeToEdit.tradeBasedOn || "nifty",
+);
           setValue("action", tradeToEdit.action);
           setValue("quantity", tradeToEdit.quantity.toString());
           setValue(
@@ -532,6 +601,10 @@ export function TradeJournal() {
           // Load chart attachments
           if (tradeToEdit.symbolChart)
             setSymbolChart(tradeToEdit.symbolChart);
+          if (tradeToEdit.giftNiftyChart)
+  setGiftNiftyChart(
+    tradeToEdit.giftNiftyChart,
+  );
           if (tradeToEdit.callChart)
             setCallChart(tradeToEdit.callChart);
           if (tradeToEdit.putChart)
@@ -547,12 +620,13 @@ export function TradeJournal() {
   // Handle file upload for charts
   const handleChartUpload = (
     file: File,
-    chartType: "symbol" | "call" | "put",
+    chartType: "symbol" | "gift" | "call" | "put",
   ) => {
     const reader = new FileReader();
     reader.onloadend = () => {
       const base64String = reader.result as string;
       if (chartType === "symbol") setSymbolChart(base64String);
+        else if (chartType === "gift") setGiftNiftyChart(base64String);
       else if (chartType === "call") setCallChart(base64String);
       else if (chartType === "put") setPutChart(base64String);
     };
@@ -561,9 +635,10 @@ export function TradeJournal() {
 
   // Remove chart
   const removeChart = (
-    chartType: "symbol" | "call" | "put",
+        chartType: "symbol" | "gift" | "call" | "put",
   ) => {
     if (chartType === "symbol") setSymbolChart("");
+      else if (chartType === "gift")  setGiftNiftyChart("");
     else if (chartType === "call") setCallChart("");
     else if (chartType === "put") setPutChart("");
   };
@@ -716,6 +791,12 @@ export function TradeJournal() {
   };
 
   const onSubmit = async (data: TradeFormData) => {
+    // Validate required fields
+    if (!data.expiryDate || data.expiryDate.trim() === '') {
+      alert('Expiry Date is required. Please select an expiry date.');
+      return;
+    }
+
     setIsSubmitting(true); // Mark as submitting to prevent navigation warnings
 
     const entryTime24 = convertTo24Hour(data.entryTime);
@@ -737,6 +818,7 @@ export function TradeJournal() {
       optionType: data.optionType,
       strikePrice: parseFloat(data.strikePrice),
       expiryDate: data.expiryDate,
+      tradeBasedOn: data.tradeBasedOn,
       action: data.action,
       quantity: parseInt(data.quantity),
       entryPremium: parseFloat(data.entryPremium),
@@ -795,6 +877,7 @@ export function TradeJournal() {
       instrument: data.instrument,
       day: data.day,
       symbolChart: symbolChart || undefined,
+      giftNiftyChart: giftNiftyChart || undefined,
       callChart: callChart || undefined,
       putChart: putChart || undefined,
       entryOrderType: data.entryOrderType,
@@ -857,6 +940,7 @@ export function TradeJournal() {
     setSymbol("NIFTY");
     setPhase("");
     setSymbolChart("");
+    setGiftNiftyChart("");
     setCallChart("");
     setPutChart("");
 
@@ -931,13 +1015,13 @@ export function TradeJournal() {
       }`}
     >
       {/* Header */}
-<header
-  className={`border-b ${
-    isDark
-      ? "bg-black border-zinc-900"
-      : "bg-white border-neutral-200"
-  }`}
->
+      <header
+        className={`border-b ${
+          isDark
+            ? "bg-black border-zinc-900"
+            : "bg-white border-neutral-200"
+        }`}
+      >
         <div className="max-w-[1500px] mx-auto px-4 py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -1000,7 +1084,7 @@ export function TradeJournal() {
                 ======================================== */}
             <div className="space-y-4">
               <div
-                className={`flex items-center gap-2 pb-3 border-b ${
+                className={`flex items-center justify-between pb-3 border-b ${
                   isDark
                     ? "border-zinc-800"
                     : "border-neutral-200"
@@ -1011,6 +1095,20 @@ export function TradeJournal() {
                 >
                   Trade Context
                 </h3>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    isDark
+                      ? "bg-zinc-800 text-zinc-100"
+                      : "bg-neutral-100 text-neutral-700"
+                  }`}
+                >
+                  Trade #
+                  {editTradeId
+                    ? trades.findIndex(
+                        (t) => t.id === editTradeId,
+                      ) + 1
+                    : trades.length + 1}
+                </span>
               </div>
 
               {/* 1. PHASE - Primary Field (Mandatory) */}
@@ -1091,11 +1189,7 @@ export function TradeJournal() {
                 <div className="space-y-2">
                   <Label
                     htmlFor="assetClass-display"
-                    className={`text-sm ${
-                      isDark
-                        ? "text-zinc-300"
-                        : "text-neutral-600"
-                    }`}
+                    className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                   >
                     Asset Class
                   </Label>
@@ -1113,11 +1207,7 @@ export function TradeJournal() {
                 <div className="space-y-2">
                   <Label
                     htmlFor="symbol-display"
-                    className={`text-sm ${
-                      isDark
-                        ? "text-zinc-300"
-                        : "text-neutral-600"
-                    }`}
+                    className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                   >
                     Symbol
                   </Label>
@@ -1131,11 +1221,7 @@ export function TradeJournal() {
                 <div className="space-y-2">
                   <Label
                     htmlFor="instrument-display"
-                    className={`text-sm ${
-                      isDark
-                        ? "text-zinc-300"
-                        : "text-neutral-600"
-                    }`}
+                    className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                   >
                     Instrument
                   </Label>
@@ -1158,11 +1244,7 @@ export function TradeJournal() {
                     <div className="space-y-2">
                       <Label
                         htmlFor="symbolPrice"
-                        className={`text-sm ${
-                          isDark
-                            ? "text-zinc-300"
-                            : "text-neutral-700"
-                        }`}
+                        className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                       >
                         Spot Price
                       </Label>
@@ -1180,11 +1262,7 @@ export function TradeJournal() {
                     <div className="space-y-2">
                       <Label
                         htmlFor="optionType"
-                        className={`text-sm ${
-                          isDark
-                            ? "text-zinc-300"
-                            : "text-neutral-700"
-                        }`}
+                        className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                       >
                         Option Type
                       </Label>
@@ -1222,11 +1300,7 @@ export function TradeJournal() {
                     <div className="space-y-2">
                       <Label
                         htmlFor="strikePrice"
-                        className={`text-sm ${
-                          isDark
-                            ? "text-zinc-300"
-                            : "text-neutral-700"
-                        }`}
+                        className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                       >
                         Strike Price
                       </Label>
@@ -1256,11 +1330,7 @@ export function TradeJournal() {
                       >
                         Moneyness
                         <span
-                          className={`text-xs ml-2 ${
-                            isDark
-                              ? "text-zinc-400"
-                              : "text-neutral-500"
-                          }`}
+                          className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                         >
                           (Auto-calculated from strike & spot)
                         </span>
@@ -1358,11 +1428,7 @@ export function TradeJournal() {
                     <div className="space-y-2">
                       <Label
                         htmlFor="expiryDate"
-                        className={`text-sm ${
-                          isDark
-                            ? "text-zinc-300"
-                            : "text-neutral-700"
-                        }`}
+                        className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                       >
                         Expiry Date
                       </Label>
@@ -1433,11 +1499,7 @@ export function TradeJournal() {
                       >
                         Days to Expiry
                         <span
-                          className={`text-xs ml-2 ${
-                            isDark
-                              ? "text-zinc-400"
-                              : "text-neutral-500"
-                          }`}
+                          className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                         >
                           (Auto-calculated from entry & expiry)
                         </span>
@@ -1507,47 +1569,83 @@ export function TradeJournal() {
               )}
 
               {/* 4. TRADE ACTION */}
-              <div
+                            <div
                 className={`p-5 rounded-2xl border ${
                   isDark
                     ? "bg-zinc-950 border-zinc-700"
                     : "bg-neutral-50 border-neutral-200"
                 }`}
               >
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="action"
-                    className={`text-sm ${
-                      isDark
-                        ? "text-zinc-300"
-                        : "text-neutral-700"
-                    }`}
-                  >
-                    Action
-                  </Label>
-                  <Select
-                    value={action}
-                    onValueChange={(value: "buy" | "sell") => {
-                      setAction(value);
-                      setValue("action", value);
-                    }}
-                    disabled={!phase}
-                  >
-                    <SelectTrigger
-                      id="action"
-                      className={`max-w-xs rounded-xl ${
-                        isDark
-                          ? "bg-zinc-950 border-zinc-800 text-zinc-100"
-                          : "bg-white border-neutral-200 text-neutral-900"
-                      }`}
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Trade Based On */}
+                  <div className="space-y-2">
+                    <Label
+       className={`text-sm font-semibold ${ isDark ? "text-zinc-100": "text-neutral-800" }`}
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="buy">Buy</SelectItem>
-                      <SelectItem value="sell">Sell</SelectItem>
-                    </SelectContent>
-                  </Select>
+                      Trade Based On
+                    </Label>
+
+                    <Select
+                      value={watch("tradeBasedOn")}
+                      onValueChange={(value) =>
+                        setValue("tradeBasedOn", value)
+                      }
+                    >
+                      <SelectTrigger
+                        className={`rounded-xl ${
+                          isDark
+                            ? "bg-zinc-950 border-zinc-800 text-zinc-100"
+                            : "bg-white border-neutral-200 text-neutral-900"
+                        }`}
+                      >
+                        <SelectValue placeholder="Select" />
+                      </SelectTrigger>
+
+                      <SelectContent>
+                        <SelectItem value="nifty">
+                          NIFTY
+                        </SelectItem>
+
+                        <SelectItem value="gift_nifty">
+                          GIFT NIFTY
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Action */}
+                  <div className="space-y-2">
+                    <Label
+     className={`text-sm font-semibold ${ isDark ? "text-zinc-100": "text-neutral-800" }`}
+                    >
+                      Action
+                    </Label>
+
+                    <Select
+                      value={watch("action")}
+                      onValueChange={(value) =>
+                        setValue("action", value)
+                      }
+                    >
+                      <SelectTrigger
+                        className={`rounded-xl ${
+                          isDark
+                            ? "bg-zinc-950 border-zinc-800 text-zinc-100"
+                            : "bg-white border-neutral-200 text-neutral-900"
+                        }`}
+                      >
+                        <SelectValue placeholder="Select" />
+                      </SelectTrigger>
+
+                      <SelectContent>
+                        <SelectItem value="buy">Buy</SelectItem>
+
+                        <SelectItem value="sell">
+                          Sell
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
 
@@ -1562,11 +1660,7 @@ export function TradeJournal() {
                 <div className="space-y-2">
                   <Label
                     htmlFor="setup"
-                    className={`text-sm ${
-                      isDark
-                        ? "text-zinc-300"
-                        : "text-neutral-700"
-                    }`}
+                    className={`text-sm font-semibold ${isDark ? "text-zinc-100" : "text-neutral-800"}`}
                   >
                     Setup/Strategy
                   </Label>
@@ -1661,41 +1755,6 @@ export function TradeJournal() {
                   </div>
                 </div>
               )}
-
-              {/* 7. TRADE NUMBER - Display only */}
-              <div
-                className={`p-5 rounded-2xl border ${
-                  isDark
-                    ? "bg-zinc-950 border-zinc-700"
-                    : "bg-neutral-50 border-neutral-200"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <p
-                    className={`text-sm ${
-                      isDark
-                        ? "text-zinc-300"
-                        : "text-neutral-600"
-                    }`}
-                  >
-                    Trade Number
-                  </p>
-                  <p
-                    className={`text-lg font-semibold ${
-                      isDark
-                        ? "text-zinc-100"
-                        : "text-neutral-900"
-                    }`}
-                  >
-                    #
-                    {editTradeId
-                      ? trades.findIndex(
-                          (t) => t.id === editTradeId,
-                        ) + 1
-                      : trades.length + 1}
-                  </p>
-                </div>
-              </div>
             </div>
 
             {/* Planned Trade Header - Always visible */}
@@ -3713,7 +3772,6 @@ export function TradeJournal() {
               </div>
             </div>
 
-
             {/* STEP 7: TRADE REVIEW */}
             <div
               className={`rounded-2xl border p-6 space-y-5 transition-colors duration-200 shadow-sm ${isDark ? "bg-zinc-950 border-zinc-700 shadow-[0_0_0_1px_rgba(63,63,70,.45)]" : "bg-white border-neutral-200"}`}
@@ -3775,11 +3833,11 @@ export function TradeJournal() {
                             className={`px-3 py-2 rounded-md border font-mono text-sm ${
                               pointsPerLot >= 0
                                 ? isDark
-      ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
-      : "bg-green-50 border-green-200 text-green-700"
-    : isDark
-      ? "bg-red-950/30 border-red-800 text-red-300"
-      : "bg-red-50 border-red-200 text-red-700"
+                                  ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
+                                  : "bg-green-50 border-green-200 text-green-700"
+                                : isDark
+                                  ? "bg-red-950/30 border-red-800 text-red-300"
+                                  : "bg-red-50 border-red-200 text-red-700"
                             }`}
                           >
                             {pointsPerLot >= 0 ? "+" : ""}
@@ -3841,13 +3899,13 @@ export function TradeJournal() {
                           <div
                             className={`px-3 py-2 rounded-md border font-mono text-sm ${
                               pnl >= 0
-    ? isDark
-      ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
-      : "bg-green-50 border-green-200 text-green-700"
-    : isDark
-      ? "bg-red-950/30 border-red-800 text-red-300"
-      : "bg-red-50 border-red-200 text-red-700"
-}`}
+                                ? isDark
+                                  ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
+                                  : "bg-green-50 border-green-200 text-green-700"
+                                : isDark
+                                  ? "bg-red-950/30 border-red-800 text-red-300"
+                                  : "bg-red-50 border-red-200 text-red-700"
+                            }`}
                           >
                             {pnl >= 0 ? "+" : ""}₹
                             {formatIndianNumber(pnl)}
@@ -3915,13 +3973,13 @@ export function TradeJournal() {
                           <div
                             className={`px-3 py-2 rounded-md border font-mono text-sm ${
                               returnPercent >= 0
-    ? isDark
-      ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
-      : "bg-green-50 border-green-200 text-green-700"
-    : isDark
-      ? "bg-red-950/30 border-red-800 text-red-300"
-      : "bg-red-50 border-red-200 text-red-700"
-}`}
+                                ? isDark
+                                  ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
+                                  : "bg-green-50 border-green-200 text-green-700"
+                                : isDark
+                                  ? "bg-red-950/30 border-red-800 text-red-300"
+                                  : "bg-red-50 border-red-200 text-red-700"
+                            }`}
                           >
                             {returnPercent >= 0 ? "+" : ""}
                             {returnPercent.toFixed(2)}%
@@ -3975,15 +4033,15 @@ export function TradeJournal() {
                         >
                           Invested Amount
                         </Label>
-<div
-  className={`px-3 py-2 rounded-md border font-mono text-sm ${
-    isDark
-      ? "bg-blue-950/30 border-blue-800 text-blue-300"
-      : "bg-blue-50 border-blue-200 text-blue-900"
-  }`}
->
-  ₹{formatIndianNumber(invested)}
-</div>
+                        <div
+                          className={`px-3 py-2 rounded-md border font-mono text-sm ${
+                            isDark
+                              ? "bg-blue-950/30 border-blue-800 text-blue-300"
+                              : "bg-blue-50 border-blue-200 text-blue-900"
+                          }`}
+                        >
+                          ₹{formatIndianNumber(invested)}
+                        </div>
                       </div>
                     );
                   })()}
@@ -4031,15 +4089,15 @@ export function TradeJournal() {
                           >
                             Actual Risk
                           </Label>
-<div
-  className={`px-3 py-2 rounded-md border font-mono text-sm ${
-    isDark
-      ? "bg-red-950/30 border-red-800 text-red-300"
-      : "bg-red-50 border-red-200 text-red-700"
-  }`}
->
-  {actualRisk.toFixed(2)}
-</div>
+                          <div
+                            className={`px-3 py-2 rounded-md border font-mono text-sm ${
+                              isDark
+                                ? "bg-red-950/30 border-red-800 text-red-300"
+                                : "bg-red-50 border-red-200 text-red-700"
+                            }`}
+                          >
+                            {actualRisk.toFixed(2)}
+                          </div>
                         </div>
                       );
                     })()}
@@ -4081,13 +4139,13 @@ export function TradeJournal() {
                           <div
                             className={`px-3 py-2 rounded-md border font-mono text-sm ${
                               actualReward >= 0
-    ? isDark
-      ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
-      : "bg-green-50 border-green-200 text-green-700"
-    : isDark
-      ? "bg-red-950/30 border-red-800 text-red-300"
-      : "bg-red-50 border-red-200 text-red-700"
-}`}
+                                ? isDark
+                                  ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
+                                  : "bg-green-50 border-green-200 text-green-700"
+                                : isDark
+                                  ? "bg-red-950/30 border-red-800 text-red-300"
+                                  : "bg-red-50 border-red-200 text-red-700"
+                            }`}
                           >
                             {actualReward >= 0 ? "+" : ""}
                             {actualReward.toFixed(2)}
@@ -4150,19 +4208,19 @@ export function TradeJournal() {
                             Actual R:R
                           </Label>
                           <div
-className={`px-3 py-2 rounded-md border font-mono text-sm ${
-  actualRR >= 1
-    ? isDark
-      ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
-      : "bg-green-50 border-green-200 text-green-700"
-    : actualRR > 0
-      ? isDark
-        ? "bg-amber-950/30 border-amber-800 text-amber-300"
-        : "bg-yellow-50 border-yellow-200 text-yellow-700"
-      : isDark
-        ? "bg-red-950/30 border-red-800 text-red-300"
-        : "bg-red-50 border-red-200 text-red-700"
-}`}
+                            className={`px-3 py-2 rounded-md border font-mono text-sm ${
+                              actualRR >= 1
+                                ? isDark
+                                  ? "bg-emerald-950/30 border-emerald-800 text-emerald-300"
+                                  : "bg-green-50 border-green-200 text-green-700"
+                                : actualRR > 0
+                                  ? isDark
+                                    ? "bg-amber-950/30 border-amber-800 text-amber-300"
+                                    : "bg-yellow-50 border-yellow-200 text-yellow-700"
+                                  : isDark
+                                    ? "bg-red-950/30 border-red-800 text-red-300"
+                                    : "bg-red-50 border-red-200 text-red-700"
+                            }`}
                           >
                             1:{actualRR.toFixed(2)}
                           </div>
@@ -4174,18 +4232,20 @@ className={`px-3 py-2 rounded-md border font-mono text-sm ${
 
                 {/* 4. PLAN VS ACTUAL - Only show if planned */}
                 {watch("isPlanned") && (
-<div
-  className={`space-y-2.5 pl-4 border-l-2 -ml-2 py-3 pr-2 rounded-r ${
-    isDark
-      ? "border-purple-500 bg-purple-950/20"
-      : "border-purple-300 bg-purple-50/30"
-  }`}
->
+                  <div
+                    className={`space-y-2.5 pl-4 border-l-2 -ml-2 py-3 pr-2 rounded-r ${
+                      isDark
+                        ? "border-purple-500 bg-purple-950/20"
+                        : "border-purple-300 bg-purple-50/30"
+                    }`}
+                  >
                     <h4
-  className={`text-sm font-semibold ${
-    isDark ? "text-purple-300" : "text-purple-900"
-  }`}
->
+                      className={`text-sm font-semibold ${
+                        isDark
+                          ? "text-purple-300"
+                          : "text-purple-900"
+                      }`}
+                    >
                       Plan vs Actual
                     </h4>
                     <div className="grid grid-cols-2 gap-3">
@@ -4368,11 +4428,11 @@ className={`px-3 py-2 rounded-md border font-mono text-sm ${
                     {...register("notes")}
                     placeholder="Trade rationale, market conditions, or other observations..."
                     rows={5}
-className={`resize-none text-sm py-3 ${
-  isDark
-    ? "bg-zinc-900 border-zinc-600 text-white placeholder:text-zinc-500"
-    : "bg-white border-neutral-200 text-neutral-900"
-}`}
+                    className={`resize-none text-sm py-3 ${
+                      isDark
+                        ? "bg-zinc-900 border-zinc-600 text-white placeholder:text-zinc-500"
+                        : "bg-white border-neutral-200 text-neutral-900"
+                    }`}
                   />
                 </div>
               </div>
@@ -4385,17 +4445,17 @@ className={`resize-none text-sm py-3 ${
               {/* Header */}
               <div>
                 <h3
-  className={`text-xl font-bold tracking-tight mb-3 ${
-    isDark ? "text-white" : "text-neutral-900"
-  }`}
->
-                  Chart Attachments (Optional)
+                  className={`text-xl font-bold tracking-tight mb-3 ${
+                    isDark ? "text-white" : "text-neutral-900"
+                  }`}
+                >
+                  Chart Attachments
                 </h3>
                 <div className="border-b border-neutral-300 mb-4"></div>
               </div>
 
-              {/* 3-Column Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* 2*2-Column Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Symbol Chart */}
                 <div className="space-y-2">
                   <Label
@@ -4405,23 +4465,17 @@ className={`resize-none text-sm py-3 ${
                     Symbol Chart
                   </Label>
                   {symbolChart ? (
-                    <div className="relative">
+                    <div className="relative group/chart overflow-hidden rounded border" style={{ borderColor: isDark ? "rgb(63,63,70)" : "rgb(212,212,212)" }}>
                       <img
                         src={symbolChart}
                         alt="Symbol Chart"
-                        className={`w-full h-32 object-cover rounded border ${
-  isDark ? "border-zinc-700" : "border-neutral-300"
-}`}
+                        className="w-full h-32 object-cover cursor-zoom-in"
+                        onClick={() => openTjLightbox("symbol")}
                       />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="absolute top-1 right-1 h-6 w-6 p-0"
-                        onClick={() => removeChart("symbol")}
-                      >
-                        ×
-                      </Button>
+                      <div className="absolute inset-0 bg-black/0 group-hover/chart:bg-black/20 transition-colors pointer-events-none" />
+                      <button type="button" className="absolute top-1 right-1 bg-black/60 hover:bg-red-600 text-white rounded p-1 transition-colors" onClick={() => removeChart("symbol")}>
+                        <XIcon className="size-3" />
+                      </button>
                     </div>
                   ) : (
                     <div className="relative">
@@ -4438,20 +4492,80 @@ className={`resize-none text-sm py-3 ${
                       />
                       <label
                         htmlFor="symbolChart"
+                        onMouseEnter={() => { pasteChartTargetRef.current = "symbol"; }}
+                        onMouseLeave={() => { pasteChartTargetRef.current = null; }}
                         className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
-  isDark
-    ? "border-zinc-700 bg-zinc-900 hover:border-blue-500 hover:bg-zinc-800"
-    : "border-neutral-300 bg-white hover:border-blue-400 hover:bg-blue-50/30"
-}`}
+                          isDark
+                            ? "border-zinc-700 bg-zinc-900 hover:border-blue-500 hover:bg-zinc-800"
+                            : "border-neutral-300 bg-white hover:border-blue-400 hover:bg-blue-50/30"
+                        }`}
                       >
                         <Plus
-  className={`size-6 mb-1 ${
-    isDark ? "text-zinc-400" : "text-neutral-400"
-  }`}
-/>
-                        <span   className={`text-xs ${     isDark ? "text-zinc-300" : "text-neutral-500"   }`} >
-                          Upload Chart
-                        </span>
+                          className={`size-6 mb-1 ${
+                            isDark
+                              ? "text-zinc-400"
+                              : "text-neutral-400"
+                          }`}
+                        />
+                        <span className={`text-xs ${isDark ? "text-zinc-300" : "text-neutral-500"}`}>Upload Chart</span>
+                        <span className={`text-xs mt-0.5 ${isDark ? "text-zinc-500" : "text-neutral-400"}`}>or Ctrl+V to paste</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+                   {/* Gift Nifty Chart */}
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="giftNiftyChart"
+                    className={`text-xs ${isDark ? "text-zinc-300" : "text-neutral-700"}`}
+                  >
+                    Gift Nifty Chart
+                  </Label>
+                  {giftNiftyChart ? (
+                    <div className="relative group/chart overflow-hidden rounded border" style={{ borderColor: isDark ? "rgb(63,63,70)" : "rgb(212,212,212)" }}>
+                      <img
+                        src={giftNiftyChart}
+                        alt="Gift Nifty Chart"
+                        className="w-full h-32 object-cover cursor-zoom-in"
+                        onClick={() => openTjLightbox("gift")}
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover/chart:bg-black/20 transition-colors pointer-events-none" />
+                      <button type="button" className="absolute top-1 right-1 bg-black/60 hover:bg-red-600 text-white rounded p-1 transition-colors" onClick={() => removeChart("gift")}>
+                        <XIcon className="size-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type="file"
+                        id="giftNiftyChart"
+                        accept="image/png, image/jpeg, image/jpg"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file)
+                            handleChartUpload(file, "gift");
+                        }}
+                        className="hidden"
+                      />
+                      <label
+                        htmlFor="giftNiftyChart"
+                        onMouseEnter={() => { pasteChartTargetRef.current = "gift"; }}
+                        onMouseLeave={() => { pasteChartTargetRef.current = null; }}
+                        className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
+                          isDark
+                            ? "border-zinc-700 bg-zinc-900 hover:border-blue-500 hover:bg-zinc-800"
+                            : "border-neutral-300 bg-white hover:border-blue-400 hover:bg-blue-50/30"
+                        }`}
+                      >
+                        <Plus
+                          className={`size-6 mb-1 ${
+                            isDark
+                              ? "text-zinc-400"
+                              : "text-neutral-400"
+                          }`}
+                        />
+                        <span className={`text-xs ${isDark ? "text-zinc-300" : "text-neutral-500"}`}>Upload Chart</span>
+                        <span className={`text-xs mt-0.5 ${isDark ? "text-zinc-500" : "text-neutral-400"}`}>or Ctrl+V to paste</span>
                       </label>
                     </div>
                   )}
@@ -4466,23 +4580,17 @@ className={`resize-none text-sm py-3 ${
                     Call Option Chart
                   </Label>
                   {callChart ? (
-                    <div className="relative">
+                    <div className="relative group/chart overflow-hidden rounded border" style={{ borderColor: isDark ? "rgb(63,63,70)" : "rgb(212,212,212)" }}>
                       <img
                         src={callChart}
                         alt="Call Chart"
-                        className={`w-full h-32 object-cover rounded border ${
-  isDark ? "border-zinc-700" : "border-neutral-300"
-}`}
+                        className="w-full h-32 object-cover cursor-zoom-in"
+                        onClick={() => openTjLightbox("call")}
                       />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="absolute top-1 right-1 h-6 w-6 p-0"
-                        onClick={() => removeChart("call")}
-                      >
-                        ×
-                      </Button>
+                      <div className="absolute inset-0 bg-black/0 group-hover/chart:bg-black/20 transition-colors pointer-events-none" />
+                      <button type="button" className="absolute top-1 right-1 bg-black/60 hover:bg-red-600 text-white rounded p-1 transition-colors" onClick={() => removeChart("call")}>
+                        <XIcon className="size-3" />
+                      </button>
                     </div>
                   ) : (
                     <div className="relative">
@@ -4499,20 +4607,23 @@ className={`resize-none text-sm py-3 ${
                       />
                       <label
                         htmlFor="callChart"
-                     className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
-  isDark
-    ? "border-zinc-700 bg-zinc-900 hover:border-blue-500 hover:bg-zinc-800"
-    : "border-neutral-300 bg-white hover:border-blue-400 hover:bg-blue-50/30"
-}`}
+                        onMouseEnter={() => { pasteChartTargetRef.current = "call"; }}
+                        onMouseLeave={() => { pasteChartTargetRef.current = null; }}
+                        className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
+                          isDark
+                            ? "border-zinc-700 bg-zinc-900 hover:border-blue-500 hover:bg-zinc-800"
+                            : "border-neutral-300 bg-white hover:border-blue-400 hover:bg-blue-50/30"
+                        }`}
                       >
                         <Plus
-  className={`size-6 mb-1 ${
-    isDark ? "text-zinc-400" : "text-neutral-400"
-  }`}
-/>
-                        <span   className={`text-xs ${     isDark ? "text-zinc-300" : "text-neutral-500"   }`} >
-                          Upload Chart
-                        </span>
+                          className={`size-6 mb-1 ${
+                            isDark
+                              ? "text-zinc-400"
+                              : "text-neutral-400"
+                          }`}
+                        />
+                        <span className={`text-xs ${isDark ? "text-zinc-300" : "text-neutral-500"}`}>Upload Chart</span>
+                        <span className={`text-xs mt-0.5 ${isDark ? "text-zinc-500" : "text-neutral-400"}`}>or Ctrl+V to paste</span>
                       </label>
                     </div>
                   )}
@@ -4527,23 +4638,17 @@ className={`resize-none text-sm py-3 ${
                     Put Option Chart
                   </Label>
                   {putChart ? (
-                    <div className="relative">
+                    <div className="relative group/chart overflow-hidden rounded border" style={{ borderColor: isDark ? "rgb(63,63,70)" : "rgb(212,212,212)" }}>
                       <img
                         src={putChart}
                         alt="Put Chart"
-                        className={`w-full h-32 object-cover rounded border ${
-  isDark ? "border-zinc-700" : "border-neutral-300"
-}`}
+                        className="w-full h-32 object-cover cursor-zoom-in"
+                        onClick={() => openTjLightbox("put")}
                       />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="absolute top-1 right-1 h-6 w-6 p-0"
-                        onClick={() => removeChart("put")}
-                      >
-                        ×
-                      </Button>
+                      <div className="absolute inset-0 bg-black/0 group-hover/chart:bg-black/20 transition-colors pointer-events-none" />
+                      <button type="button" className="absolute top-1 right-1 bg-black/60 hover:bg-red-600 text-white rounded p-1 transition-colors" onClick={() => removeChart("put")}>
+                        <XIcon className="size-3" />
+                      </button>
                     </div>
                   ) : (
                     <div className="relative">
@@ -4560,20 +4665,23 @@ className={`resize-none text-sm py-3 ${
                       />
                       <label
                         htmlFor="putChart"
+                        onMouseEnter={() => { pasteChartTargetRef.current = "put"; }}
+                        onMouseLeave={() => { pasteChartTargetRef.current = null; }}
                         className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
-  isDark
-    ? "border-zinc-700 bg-zinc-900 hover:border-blue-500 hover:bg-zinc-800"
-    : "border-neutral-300 bg-white hover:border-blue-400 hover:bg-blue-50/30"
-}`}
+                          isDark
+                            ? "border-zinc-700 bg-zinc-900 hover:border-blue-500 hover:bg-zinc-800"
+                            : "border-neutral-300 bg-white hover:border-blue-400 hover:bg-blue-50/30"
+                        }`}
                       >
                         <Plus
-  className={`size-6 mb-1 ${
-    isDark ? "text-zinc-400" : "text-neutral-400"
-  }`}
-/>
-                        <span   className={`text-xs ${     isDark ? "text-zinc-300" : "text-neutral-500"   }`} >
-                          Upload Chart
-                        </span>
+                          className={`size-6 mb-1 ${
+                            isDark
+                              ? "text-zinc-400"
+                              : "text-neutral-400"
+                          }`}
+                        />
+                        <span className={`text-xs ${isDark ? "text-zinc-300" : "text-neutral-500"}`}>Upload Chart</span>
+                        <span className={`text-xs mt-0.5 ${isDark ? "text-zinc-500" : "text-neutral-400"}`}>or Ctrl+V to paste</span>
                       </label>
                     </div>
                   )}
@@ -4583,11 +4691,13 @@ className={`resize-none text-sm py-3 ${
               {/* Helper Text */}
               <div className="space-y-1 text-center">
                 <p
-  className={`text-xs ${
-    isDark ? "text-zinc-300" : "text-neutral-600"
-  }`}
->
-                  Upload charts for trade review (optional)
+                  className={`text-xs ${
+                    isDark
+                      ? "text-zinc-300"
+                      : "text-neutral-600"
+                  }`}
+                >
+                  Upload charts for trade review
                 </p>
                 <p
                   className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
@@ -4598,7 +4708,9 @@ className={`resize-none text-sm py-3 ${
             </div>
 
             {/* Submit */}
-            <div   className={`pt-4 border-t ${     isDark ? "border-zinc-700" : "border-neutral-200"   }`} >
+            <div
+              className={`pt-4 border-t ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
+            >
               {editTradeId ? (
                 // Edit Mode: Show Cancel and Update buttons
                 <div className="flex gap-3">
@@ -4607,20 +4719,26 @@ className={`resize-none text-sm py-3 ${
                     variant="outline"
                     onClick={handleCancelEdit}
                     className={`flex-1 h-11 rounded-xl text-sm font-semibold ${
-  isDark
-    ? "border-zinc-700 text-zinc-200 hover:bg-zinc-900"
-    : ""
-}`}
+                      isDark
+                        ? "border-zinc-700 text-zinc-200 hover:bg-zinc-900"
+                        : ""
+                    }`}
                   >
                     Cancel
                   </Button>
-                  <Button   type="submit"   className={`flex-1 h-11 rounded-xl text-sm font-semibold ${     isDark       ? "bg-blue-600 hover:bg-blue-500 text-white"       : "bg-neutral-900 hover:bg-neutral-800 text-white"   }`} >
+                  <Button
+                    type="submit"
+                    className={`flex-1 h-11 rounded-xl text-sm font-semibold ${isDark ? "bg-blue-600 hover:bg-blue-500 text-white" : "bg-neutral-900 hover:bg-neutral-800 text-white"}`}
+                  >
                     Update Trade
                   </Button>
                 </div>
               ) : (
                 // New Trade Mode: Show only Save button
-                <Button   type="submit"   className={`w-full h-11 rounded-xl text-sm font-semibold transition-all ${     isDark       ? "bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-950/40"       : "bg-neutral-900 hover:bg-neutral-800 text-white"   }`} >
+                <Button
+                  type="submit"
+                  className={`w-full h-11 rounded-xl text-sm font-semibold transition-all ${isDark ? "bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-950/40" : "bg-neutral-900 hover:bg-neutral-800 text-white"}`}
+                >
                   Save Trade
                 </Button>
               )}
@@ -4628,6 +4746,79 @@ className={`resize-none text-sm py-3 ${
           </div>
         </form>
       </main>
+
+      {/* Chart Lightbox */}
+      {tjLightbox && (
+        <div className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center" onClick={() => setTjLightbox(null)}>
+          {/* Toolbar */}
+          <div className="absolute top-4 left-0 right-0 flex items-center justify-between px-6 z-10" onClick={e => e.stopPropagation()}>
+            <span className="text-white/70 text-sm">{tjLightbox.images[tjLightbox.index].label}</span>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setTjLbZoom(z => Math.max(z - 0.5, 1))} className="bg-white/10 hover:bg-white/20 text-white rounded p-1.5 transition-colors"><ZoomOut className="size-4" /></button>
+              <span className="text-white/70 text-xs w-12 text-center">{Math.round(tjLbZoom * 100)}%</span>
+              <button onClick={() => setTjLbZoom(z => Math.min(z + 0.5, 5))} className="bg-white/10 hover:bg-white/20 text-white rounded p-1.5 transition-colors"><ZoomIn className="size-4" /></button>
+              <button onClick={() => { setTjLbZoom(1); setTjLbPan({ x: 0, y: 0 }); }} className="bg-white/10 hover:bg-white/20 text-white rounded px-2 py-1.5 text-xs transition-colors">Reset</button>
+              <button onClick={() => setTjLightbox(null)} className="bg-white/10 hover:bg-white/20 text-white rounded p-1.5 transition-colors ml-2"><XIcon className="size-4" /></button>
+            </div>
+          </div>
+
+          {/* Image area */}
+          <div
+            className="overflow-hidden flex items-center justify-center"
+            style={{ cursor: tjLbZoom > 1 ? "grab" : "zoom-in", width: "100vw", height: "100vh" }}
+            onClick={e => { e.stopPropagation(); if (tjLbZoom === 1) setTjLbZoom(2); }}
+            onWheel={e => { e.stopPropagation(); const delta = e.deltaY < 0 ? 0.25 : -0.25; setTjLbZoom(z => { const next = Math.min(Math.max(z + delta, 1), 5); if (next === 1) setTjLbPan({ x: 0, y: 0 }); return next; }); }}
+            onMouseDown={e => { if (tjLbZoom <= 1) return; e.preventDefault(); tjLbDragRef.current = { startX: e.clientX, startY: e.clientY, panX: tjLbPan.x, panY: tjLbPan.y }; }}
+            onMouseMove={e => { if (!tjLbDragRef.current) return; setTjLbPan({ x: tjLbDragRef.current.panX + (e.clientX - tjLbDragRef.current.startX), y: tjLbDragRef.current.panY + (e.clientY - tjLbDragRef.current.startY) }); }}
+            onMouseUp={() => { tjLbDragRef.current = null; }}
+            onMouseLeave={() => { tjLbDragRef.current = null; }}
+          >
+            <img
+              src={tjLightbox.images[tjLightbox.index].url}
+              alt={tjLightbox.images[tjLightbox.index].label}
+              draggable={false}
+              style={{ transform: `scale(${tjLbZoom}) translate(${tjLbPan.x / tjLbZoom}px, ${tjLbPan.y / tjLbZoom}px)`, transition: tjLbDragRef.current ? "none" : "transform 0.15s ease", maxHeight: "88vh", maxWidth: "90vw" }}
+              className="object-contain rounded-lg shadow-2xl"
+            />
+          </div>
+
+          {/* Prev / Next */}
+          {tjLightbox.images.length > 1 && (
+            <>
+              <button
+                className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 text-white rounded-full p-2 transition-colors"
+                onClick={e => { e.stopPropagation(); setTjLightbox(prev => prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null); }}
+              >
+                <ChevronLeft className="size-6" />
+              </button>
+              <button
+                className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 text-white rounded-full p-2 transition-colors"
+                onClick={e => { e.stopPropagation(); setTjLightbox(prev => prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null); }}
+              >
+                <ChevronRight className="size-6" />
+              </button>
+            </>
+          )}
+
+          {/* Bottom label */}
+          <div className="absolute bottom-6 left-0 right-0 flex flex-col items-center gap-1 pointer-events-none">
+            <span className="text-white font-medium text-sm tracking-wide uppercase">
+              {tjLightbox.images[tjLightbox.index].label}
+              {tjLightbox.images.length > 1 && (
+                <span className="text-white/50 font-normal normal-case ml-2">{tjLightbox.index + 1}/{tjLightbox.images.length}</span>
+              )}
+            </span>
+            <span className="text-white/40 text-xs">Scroll to zoom · Drag to pan · 0 to reset</span>
+            {tjLightbox.images.length > 1 && (
+              <div className="flex gap-2 mt-1 pointer-events-auto">
+                {tjLightbox.images.map((_, i) => (
+                  <button key={i} onClick={e => { e.stopPropagation(); setTjLightbox(prev => prev ? { ...prev, index: i } : null); }} className={`w-2 h-2 rounded-full transition-colors ${i === tjLightbox.index ? "bg-white" : "bg-white/30"}`} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

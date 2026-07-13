@@ -8,6 +8,7 @@ export interface Trade {
   optionType: "call" | "put";
   strikePrice: number;
   expiryDate: string;
+  tradeBasedOn?: string;
   action: "buy" | "sell";
   quantity: number;
   entryPremium: number;
@@ -52,6 +53,7 @@ export interface Trade {
   postExitEmotions?: string;
   postExitEmotionNotes?: string;
   symbolChart?: string;
+  giftNiftyChart?: string;
   callChart?: string;
   putChart?: string;
   userId?: string;
@@ -66,6 +68,7 @@ interface TradeRow {
   option_type: string;
   strike_price: number;
   expiry_date: string;
+  tradeBasedOn?: string;
   action: string;
   quantity: number;
   entry_premium: number;
@@ -110,6 +113,7 @@ interface TradeRow {
   post_exit_emotions?: string;
   post_exit_emotion_notes?: string;
   symbol_chart?: string;
+  gift_nifty_chart?: string;
   call_chart?: string;
   put_chart?: string;
   created_at?: string;
@@ -126,6 +130,7 @@ function toTradeRow(trade: Trade, userId: string): Partial<TradeRow> {
     option_type: trade.optionType,
     strike_price: trade.strikePrice,
     expiry_date: trade.expiryDate,
+    tradeBasedOn: trade.tradeBasedOn,
     action: trade.action,
     quantity: trade.quantity,
     entry_premium: trade.entryPremium,
@@ -170,6 +175,7 @@ function toTradeRow(trade: Trade, userId: string): Partial<TradeRow> {
     post_exit_emotions: trade.postExitEmotions,
     post_exit_emotion_notes: trade.postExitEmotionNotes,
     symbol_chart: trade.symbolChart,
+    gift_nifty_chart: trade.giftNiftyChart,
     call_chart: trade.callChart,
     put_chart: trade.putChart,
   };
@@ -186,6 +192,7 @@ function fromTradeRow(row: TradeRow): Trade {
     strikePrice: row.strike_price,
     expiryDate: row.expiry_date,
     action: row.action as "buy" | "sell",
+    tradeBasedOn: row.tradeBasedOn,
     quantity: row.quantity,
     entryPremium: row.entry_premium,
     exitPremium: row.exit_premium,
@@ -229,6 +236,7 @@ function fromTradeRow(row: TradeRow): Trade {
     postExitEmotions: row.post_exit_emotions,
     postExitEmotionNotes: row.post_exit_emotion_notes,
     symbolChart: row.symbol_chart,
+    giftNiftyChart: row.gift_nifty_chart,
     callChart: row.call_chart,
     putChart: row.put_chart,
   };

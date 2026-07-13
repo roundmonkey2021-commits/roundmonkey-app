@@ -271,7 +271,7 @@ else {
 
             <CardTitle className="text-3xl md:text-4xl text-center font-bold tracking-tight text-white">
               {isLogin
-                ? "Welcome Back"
+                ? "Welcome"
                 : "Create Account"}
             </CardTitle>
 

@@ -51,7 +51,7 @@ export function DisciplineScoreTrend({ trades, granularity, range, selectedPhase
 
         <div className="h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data}>
+            <AreaChart data={data.filter((d, i, arr) => d.date != null && arr.findIndex(x => x.date === d.date) === i)}>
               <defs>
                 <linearGradient id="scoreGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#2563EB" stopOpacity={0.3} />

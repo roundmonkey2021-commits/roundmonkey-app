@@ -362,9 +362,9 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
                       }`}
                     >
                       <div className="py-1">
-                        {availableItems.map(item => (
+                        {availableItems.map((item, idx) => (
                           <button
-                            key={item}
+                            key={`item-${item ?? 'unknown'}-${idx}`}
                             className={`w-full text-left px-3 py-2 text-xs hover:bg-opacity-80 flex items-center gap-2 ${
                               selectedItems.includes(item)
                                 ? isDark ? 'bg-zinc-700 text-zinc-100' : 'bg-neutral-100 text-neutral-900'
@@ -408,7 +408,7 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
                   </linearGradient>
                 ) : (
                   displayedKeys.map((key, index) => (
-                    <linearGradient key={key} id={`color${key}`} x1="0" y1="0" x2="0" y2="1">
+                    <linearGradient key={`grad-${key ?? 'item'}-${index}`} id={`color${key}`} x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor={colors[index % colors.length]} stopOpacity={0.4}/>
                       <stop offset="95%" stopColor={colors[index % colors.length]} stopOpacity={0.05}/>
                     </linearGradient>
@@ -451,7 +451,7 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
               ) : (
                 displayedKeys.map((key, index) => (
                   <Area
-                    key={key}
+                    key={`area-${key ?? 'item'}-${index}`}
                     type="monotone"
                     dataKey={key}
                     stroke={colors[index % colors.length]}
@@ -477,7 +477,7 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
               </div>
             ) : (
               displayedKeys.map((key, index) => (
-                <div key={key} className="flex items-center gap-2">
+                <div key={`legend-${key ?? 'item'}-${index}`} className="flex items-center gap-2">
                   <div className="w-6 h-0.5" style={{ backgroundColor: colors[index % colors.length] }}></div>
                   <span className={`text-[10px] ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
                     {compareBy === 'phase' ? key : formatPeriodLabel(key, compareBy === 'weekly' ? 'week' : 'month')}
