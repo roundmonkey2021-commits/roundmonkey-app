@@ -513,7 +513,7 @@ const archivedRoutines = routines
     <div
       className={`min-h-screen ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}
     >
-      <div className="mx-auto max-w-7xl px-8 py-8">
+      <div className="mx-auto max-w-[1500px] px-4 py-8">
         {/* Header */}
         <div className="mb-8">
           <h1
@@ -524,7 +524,7 @@ const archivedRoutines = routines
             Routine Tracker
           </h1>
           <p
-            className={`mt-2 text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
+            className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
           >
             Review your daily routine adherence. Click any date
             to log completions.

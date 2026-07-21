@@ -527,7 +527,7 @@ export function PerformanceMetrics() {
 <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
   <div>
     <h1
-      className={`text-4xl font-bold tracking-tight ${
+      className={`text-3xl font-bold tracking-tight ${
         isDark ? 'text-zinc-100' : 'text-neutral-900'
       }`}
     >
@@ -535,7 +535,7 @@ export function PerformanceMetrics() {
     </h1>
 
     <p
-      className={`mt-2 ${
+      className={`text-sm mt-1 ${
         isDark ? 'text-zinc-400' : 'text-neutral-500'
       }`}
     >

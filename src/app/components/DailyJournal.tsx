@@ -66,18 +66,18 @@ export function DailyJournal() {
 
   return (
     <div className={`min-h-screen ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}>
-      <div className="mx-auto max-w-7xl px-8 py-8">
+      <div className="mx-auto max-w-[1500px] px-4 py-8">
 
         {/* Header */}
         <div className="mb-8">
           <h1
             className={`text-3xl font-bold tracking-tight ${
-              isDark ? "text-white" : "text-neutral-900"
+              isDark ? "text-zinc-100" : "text-neutral-900"
             }`}
           >
             Daily Journal
           </h1>
-          <p className={`mt-2 text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
+          <p className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
             Reflect on your trading day. Capture thoughts and observations.
           </p>
         </div>

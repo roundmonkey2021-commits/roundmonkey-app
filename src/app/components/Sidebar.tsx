@@ -18,6 +18,7 @@ import {
   User,
   Target,
   FlaskConical,
+  LayoutDashboard,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useTheme } from "../hooks/useTheme";
@@ -90,8 +91,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const navigation = [
     {
-      name: "Analytics",
+      name: "Dashboard",
       href: "/",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "Analytics",
+      href: "/dashboard/performance-metrics",
       icon: BrainCircuit,
       submenu: [
         {

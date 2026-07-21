@@ -171,15 +171,15 @@ export function MarketSessions() {
 
   return (
     <div className={`min-h-screen ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}>
-      <div className="mx-auto max-w-7xl px-8 py-8">
+      <div className="mx-auto max-w-[1500px] px-4 py-8">
         {/* Header */}
         <div className="mb-8">
           <h1
-            className={`text-3xl font-bold tracking-tight ${isDark ? "text-white" : "text-neutral-900"}`}
+            className={`text-3xl font-bold tracking-tight ${isDark ? "text-zinc-100" : "text-neutral-900"}`}
           >
             Market Sessions
           </h1>
-          <p className={`mt-2 text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
+          <p className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
             Review and analyze your market observations and trade ideas.
           </p>
         </div>
@@ -298,7 +298,7 @@ export function MarketSessions() {
                           {sessionData.observations > 0 && (
                             <div className="flex items-center gap-1">
                               <FileText className={`size-2.5 ${isDark ? "text-zinc-400" : "text-neutral-400"}`} />
-                              <span className={`text-[10px] ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
+                              <span className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
                                 {sessionData.observations} Obs
                               </span>
                             </div>
@@ -306,7 +306,7 @@ export function MarketSessions() {
                           {sessionData.charts > 0 && (
                             <div className="flex items-center gap-1">
                               <ImageIcon className={`size-2.5 ${isDark ? "text-zinc-400" : "text-neutral-400"}`} />
-                              <span className={`text-[10px] ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
+                              <span className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
                                 {sessionData.charts} Charts
                               </span>
                             </div>

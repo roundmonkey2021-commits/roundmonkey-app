@@ -65,7 +65,7 @@ export function PhaseFilter({ phases, selectedPhases, onSelectionChange, isDark 
       >
         <span>Phases</span>
         {someSelected && (
-          <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
+          <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
             isDark ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'
           }`}>
             {selectedPhases.length}
@@ -92,7 +92,7 @@ export function PhaseFilter({ phases, selectedPhases, onSelectionChange, isDark 
               <div className="flex gap-2">
                 <button
                   onClick={selectAll}
-                  className={`text-[10px] px-2 py-1 rounded transition-colors ${
+                  className={`text-xs px-2 py-1 rounded transition-colors ${
                     isDark
                       ? 'text-blue-400 hover:bg-zinc-800'
                       : 'text-blue-600 hover:bg-neutral-100'
@@ -102,7 +102,7 @@ export function PhaseFilter({ phases, selectedPhases, onSelectionChange, isDark 
                 </button>
                 <button
                   onClick={deselectAll}
-                  className={`text-[10px] px-2 py-1 rounded transition-colors ${
+                  className={`text-xs px-2 py-1 rounded transition-colors ${
                     isDark
                       ? 'text-zinc-400 hover:bg-zinc-800'
                       : 'text-neutral-600 hover:bg-neutral-100'
@@ -162,7 +162,7 @@ export function PhaseFilter({ phases, selectedPhases, onSelectionChange, isDark 
                         }`}>
                           {label}
                         </p>
-                        <p className={`text-[10px] truncate ${
+                        <p className={`text-xs truncate ${
                           isDark ? 'text-zinc-500' : 'text-neutral-500'
                         }`}>
                           {phase}

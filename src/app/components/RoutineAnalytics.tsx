@@ -290,8 +290,8 @@ export function RoutineAnalytics() {
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-8">
           <div>
-            <h1 className={`text-4xl font-bold tracking-tight ${heading}`}>Routine Analytics</h1>
-            <p className={`mt-1.5 text-sm ${muted}`}>Discipline patterns, consistency trends, and failure analysis.</p>
+            <h1 className={`text-3xl font-bold tracking-tight ${heading}`}>Routine Analytics</h1>
+            <p className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>Discipline patterns, consistency trends, and failure analysis.</p>
           </div>
 
           {/* Period filter */}

@@ -108,7 +108,7 @@ export function SetupNotesIntelligence({ trades, isDark }: SetupNotesIntelligenc
                       }`}
                     >
                       <span>{pattern.label}</span>
-                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                      <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${
                         isDark ? 'bg-zinc-700 text-zinc-400' : 'bg-neutral-200 text-neutral-600'
                       }`}>
                         {pattern.count}

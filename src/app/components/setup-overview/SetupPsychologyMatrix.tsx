@@ -120,31 +120,31 @@ export function SetupPsychologyMatrix({ trades, isDark, formatIndianCurrency }: 
           <table className="w-full">
             <thead>
               <tr className={`border-b-2 ${isDark ? 'border-zinc-700' : 'border-neutral-300'}`}>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Setup
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Best Entry Emotion
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg P&L
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Worst Entry Emotion
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg P&L
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Best Exit Emotion
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg P&L
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Worst Exit Emotion
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg P&L
                 </th>
               </tr>

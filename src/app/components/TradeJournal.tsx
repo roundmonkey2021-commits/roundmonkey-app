@@ -1041,12 +1041,12 @@ export function TradeJournal() {
                 </div>
               )}
               <h1
-                className={`text-4xl font-bold tracking-tight ${isDark ? "text-white" : "text-neutral-900"}`}
+                className={`text-3xl font-bold tracking-tight ${isDark ? "text-zinc-100" : "text-neutral-900"}`}
               >
                 {editTradeId ? "Edit Trade" : "New Trade Entry"}
               </h1>
               <p
-                className={`mt-2 text-neutral-500 ${isDark ? "text-zinc-300" : "text-neutral-600"}`}
+                className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
               >
                 {editTradeId
                   ? "Update your trade details"
@@ -1982,7 +1982,7 @@ export function TradeJournal() {
                           disabled
                         />
                         <p
-                          className={`text-[10px] ${isDark ? "text-zinc-400" : "text-neutral-400"}`}
+                          className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-400"}`}
                         >
                           Auto-calculated
                         </p>
@@ -3072,7 +3072,7 @@ export function TradeJournal() {
                             exitDateTime <= entryDateTime
                           ) {
                             return (
-                              <p className="text-[10px] text-red-400 font-medium">
+                              <p className="text-xs text-red-400 font-medium">
                                 Exit time must be after entry
                                 time
                               </p>

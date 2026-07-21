@@ -490,7 +490,7 @@ export function EmotionPathExplorer({ closedTrades, isDark }: EmotionPathExplore
           <div className={`mb-6 p-4 rounded-lg border ${
             isDark ? 'bg-zinc-800/50 border-zinc-700' : 'bg-neutral-50 border-neutral-200'
           }`}>
-            <div className={`text-xs uppercase tracking-wider font-semibold mb-2 ${
+            <div className={`text-xs uppercase tracking-widest font-semibold mb-2 ${
               isDark ? 'text-zinc-400' : 'text-neutral-600'
             }`}>
               Pathway Performance

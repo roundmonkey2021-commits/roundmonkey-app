@@ -190,19 +190,19 @@ export function EmotionTimingAnalytics({ trades, isDark }: EmotionTimingAnalytic
           <table className="w-full text-sm">
             <thead>
               <tr className={`border-b-2 ${isDark ? 'border-zinc-700' : 'border-neutral-300'}`}>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Time Window
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Dominant Entry Emotions
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Dominant In-Trade Emotions
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Dominant Exit Emotions
                 </th>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Dominant Post-Exit Emotions
                 </th>
                 <th className={`w-10 py-3 px-3`}></th>

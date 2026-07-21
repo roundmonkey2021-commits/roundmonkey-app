@@ -48,7 +48,7 @@ export function EmotionOverviewCards({
                 <span className="w-16 flex-shrink-0"></span>
                 <span className="flex-1"></span>
               </div>
-              <span className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-600' : 'text-neutral-400'} ml-2 flex-shrink-0 text-right min-w-[50px] tabular-nums`}>
+              <span className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-neutral-400'} ml-2 flex-shrink-0 text-right min-w-[50px] tabular-nums`}>
                 Trades
               </span>
             </div>
@@ -64,7 +64,7 @@ export function EmotionOverviewCards({
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className={`text-[10px] uppercase tracking-wider font-medium ${isDark ? 'text-zinc-500' : 'text-neutral-500'} w-16 flex-shrink-0`}>
+                    <span className={`text-xs uppercase tracking-widest font-medium ${isDark ? 'text-zinc-500' : 'text-neutral-500'} w-16 flex-shrink-0`}>
                       {stage.stage}
                     </span>
                     {stage.emotion ? (
@@ -103,13 +103,13 @@ export function EmotionOverviewCards({
                 <span className="flex-1"></span>
               </div>
               <div className="flex items-center gap-3 ml-2 flex-shrink-0">
-                <span className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[60px] tabular-nums`}>
+                <span className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[60px] tabular-nums`}>
                   Avg PnL
                 </span>
-                <span className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[40px] tabular-nums`}>
+                <span className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[40px] tabular-nums`}>
                   Avg Pts
                 </span>
-                <span className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[20px] tabular-nums`}>
+                <span className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[20px] tabular-nums`}>
                   Trd
                 </span>
               </div>
@@ -126,7 +126,7 @@ export function EmotionOverviewCards({
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className={`text-[10px] uppercase tracking-wider font-medium ${isDark ? 'text-zinc-500' : 'text-neutral-500'} w-16 flex-shrink-0`}>
+                    <span className={`text-xs uppercase tracking-widest font-medium ${isDark ? 'text-zinc-500' : 'text-neutral-500'} w-16 flex-shrink-0`}>
                       {stage.stage}
                     </span>
                     {stage.emotion ? (
@@ -173,13 +173,13 @@ export function EmotionOverviewCards({
                 <span className="flex-1"></span>
               </div>
               <div className="flex items-center gap-3 ml-2 flex-shrink-0">
-                <span className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[60px] tabular-nums`}>
+                <span className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[60px] tabular-nums`}>
                   Avg PnL
                 </span>
-                <span className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[40px] tabular-nums`}>
+                <span className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[40px] tabular-nums`}>
                   Avg Pts
                 </span>
-                <span className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[20px] tabular-nums`}>
+                <span className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-600' : 'text-neutral-400'} text-right min-w-[20px] tabular-nums`}>
                   Trd
                 </span>
               </div>
@@ -196,7 +196,7 @@ export function EmotionOverviewCards({
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className={`text-[10px] uppercase tracking-wider font-medium ${isDark ? 'text-zinc-500' : 'text-neutral-500'} w-16 flex-shrink-0`}>
+                    <span className={`text-xs uppercase tracking-widest font-medium ${isDark ? 'text-zinc-500' : 'text-neutral-500'} w-16 flex-shrink-0`}>
                       {stage.stage}
                     </span>
                     {stage.emotion ? (

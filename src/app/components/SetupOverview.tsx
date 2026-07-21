@@ -153,13 +153,13 @@ export function SetupOverview() {
 
   return (
     <div className={`min-h-screen ${isDark ? 'bg-black' : 'bg-neutral-50'}`}>
-      <div className="container mx-auto p-6 space-y-6 max-w-7xl">
+      <div className="max-w-[1500px] mx-auto px-4 py-8 space-y-6">
         {/* Header */}
         <div>
           <h1 className={`text-3xl font-bold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
             Setup Overview
           </h1>
-          <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-neutral-600'} mt-1`}>
+          <p className={`text-sm mt-1 ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>
             Analyze which setups generate real edge, where execution breaks down, and which setups deserve more capital
           </p>
         </div>
@@ -229,7 +229,7 @@ export function SetupOverview() {
               >
                 <span>Setups</span>
                 {selectedSetups.length > 0 && selectedSetups.length < allSetups.length && (
-                  <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
+                  <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
                     isDark ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'
                   }`}>
                     {selectedSetups.length}
@@ -255,7 +255,7 @@ export function SetupOverview() {
                       <div className="flex gap-2">
                         <button
                           onClick={() => setSelectedSetups(allSetups)}
-                          className={`text-[10px] px-2 py-1 rounded transition-colors ${
+                          className={`text-xs px-2 py-1 rounded transition-colors ${
                             isDark
                               ? 'text-blue-400 hover:bg-zinc-800'
                               : 'text-blue-600 hover:bg-neutral-100'
@@ -265,7 +265,7 @@ export function SetupOverview() {
                         </button>
                         <button
                           onClick={() => setSelectedSetups([])}
-                          className={`text-[10px] px-2 py-1 rounded transition-colors ${
+                          className={`text-xs px-2 py-1 rounded transition-colors ${
                             isDark
                               ? 'text-zinc-400 hover:bg-zinc-800'
                               : 'text-neutral-600 hover:bg-neutral-100'

@@ -275,10 +275,10 @@ export function DailyJournalAnalytics() {
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-8">
           <div>
-            <h1 className={`text-4xl font-bold tracking-tight ${s.heading}`}>
+            <h1 className={`text-3xl font-bold tracking-tight ${s.heading}`}>
               Daily Journal Analytics
             </h1>
-            <p className={`mt-1.5 text-sm ${s.muted}`}>
+            <p className={`text-sm mt-1 ${s.isDark ? "text-zinc-400" : "text-neutral-500"}`}>
               Journaling patterns, consistency trends, and reflection activity.
             </p>
           </div>

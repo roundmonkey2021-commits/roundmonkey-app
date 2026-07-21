@@ -473,10 +473,10 @@ export function Settings() {
         <div className="mb-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className={`text-4xl font-bold tracking-tight ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
+              <h1 className={`text-3xl font-bold tracking-tight ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
                 Settings
               </h1>
-              <p className={`mt-2 ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>
+              <p className={`text-sm mt-1 ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>
                 Configure your trading journal preferences
               </p>
             </div>

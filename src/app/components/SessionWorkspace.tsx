@@ -579,7 +579,7 @@ export function SessionWorkspace() {
                             ) : (
                               <div className="text-center pointer-events-none">
                                 <ImageIcon className={`size-6 mx-auto mb-1.5 ${isDark ? "text-zinc-600" : "text-neutral-400"}`} />
-                                <p className={`text-[10px] ${isDark ? "text-zinc-500" : "text-neutral-500"}`}>
+                                <p className={`text-xs ${isDark ? "text-zinc-500" : "text-neutral-500"}`}>
                                   {isDragOver ? "Drop to upload" : "Drag, paste, or upload"}
                                 </p>
                               </div>
@@ -1049,7 +1049,7 @@ export function SessionWorkspace() {
                                       </Tooltip>
                                       <button
                                         onClick={() => setShowExampleFor(showExampleFor === "observation" ? null : "observation")}
-                                        className={`text-[10px] px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
+                                        className={`text-xs px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
                                       >ⓘ Example</button>
                                     </div>
                                     <Textarea
@@ -1080,7 +1080,7 @@ export function SessionWorkspace() {
                                       </Tooltip>
                                       <button
                                         onClick={() => setShowExampleFor(showExampleFor === "whyItMatters" ? null : "whyItMatters")}
-                                        className={`text-[10px] px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
+                                        className={`text-xs px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
                                       >ⓘ Example</button>
                                     </div>
                                     <Textarea
@@ -1111,7 +1111,7 @@ export function SessionWorkspace() {
                                       </Tooltip>
                                       <button
                                         onClick={() => setShowExampleFor(showExampleFor === "executionThought" ? null : "executionThought")}
-                                        className={`text-[10px] px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
+                                        className={`text-xs px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
                                       >ⓘ Example</button>
                                     </div>
                                     <Textarea
@@ -1142,7 +1142,7 @@ export function SessionWorkspace() {
                                           <span className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-800"}`}>What Happened</span>
                                           <button
                                             onClick={() => setShowExampleFor(showExampleFor === "whatHappened" ? null : "whatHappened")}
-                                            className={`text-[10px] px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
+                                            className={`text-xs px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
                                           >ⓘ Example</button>
                                         </div>
                                         <Textarea
@@ -1165,7 +1165,7 @@ export function SessionWorkspace() {
                                           <span className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-800"}`}>Lesson</span>
                                           <button
                                             onClick={() => setShowExampleFor(showExampleFor === "lesson" ? null : "lesson")}
-                                            className={`text-[10px] px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
+                                            className={`text-xs px-1.5 py-0.5 rounded ${isDark ? "text-indigo-400 hover:bg-indigo-500/10" : "text-indigo-600 hover:bg-indigo-50"}`}
                                           >ⓘ Example</button>
                                         </div>
                                         <Textarea

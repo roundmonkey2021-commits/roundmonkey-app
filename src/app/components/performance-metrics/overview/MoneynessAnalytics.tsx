@@ -312,7 +312,7 @@ export function MoneynessAnalytics({ trades, isDark, formatIndianCurrency }: Mon
           <div className="mb-4 grid grid-cols-3 gap-3">
             {bestPerformingMoneyness && (
               <div className={`p-3 rounded-md ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
-                <div className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
+                <div className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
                   Best Performing Strike
                 </div>
                 <div className={`mt-1 text-sm font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
@@ -325,7 +325,7 @@ export function MoneynessAnalytics({ trades, isDark, formatIndianCurrency }: Mon
             )}
             {mostActiveMoneyness && (
               <div className={`p-3 rounded-md ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
-                <div className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
+                <div className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
                   Most Traded Strike
                 </div>
                 <div className={`mt-1 text-sm font-bold ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
@@ -338,7 +338,7 @@ export function MoneynessAnalytics({ trades, isDark, formatIndianCurrency }: Mon
             )}
             {highestWinRateMoneyness && (
               <div className={`p-3 rounded-md ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
-                <div className={`text-[10px] uppercase tracking-wider ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
+                <div className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
                   Highest Win Rate
                 </div>
                 <div className={`mt-1 text-sm font-bold ${isDark ? 'text-zinc-200' : 'text-neutral-900'}`}>
@@ -420,31 +420,31 @@ export function MoneynessAnalytics({ trades, isDark, formatIndianCurrency }: Mon
           <table className="w-full text-sm">
             <thead>
               <tr className={`border-b-2 ${isDark ? 'border-zinc-700' : 'border-neutral-300'}`}>
-                <th className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Moneyness
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Trades
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Win Rate
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg P&L
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Total P&L
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg Pts (Net)
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg Lot Size
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg Hold
                 </th>
-                <th className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Avg Re-Entry
                 </th>
               </tr>

@@ -14,6 +14,7 @@ import { RoutineAnalytics } from "./components/RoutineAnalytics";
 import { DailyJournalAnalytics } from "./components/DailyJournalAnalytics";
 import { MarketSessions } from "./components/MarketSessions";
 import { SessionWorkspace } from "./components/SessionWorkspace";
+import { Dashboard } from "./components/Dashboard";
 import { Layout } from "./components/Layout";
 import { Login } from "./components/Login";
 import ResetPassword from "./components/ResetPassword";
@@ -31,7 +32,13 @@ export const router = createBrowserRouter([
 },
   {
     path: "/",
-    element: <Navigate to="/dashboard/performance-metrics" replace />,
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <Dashboard />
+        </Layout>
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/dashboard/performance-metrics",

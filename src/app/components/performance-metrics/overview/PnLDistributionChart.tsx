@@ -375,7 +375,7 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
                             }}
                             disabled={selectedItems.length >= 4 && !selectedItems.includes(item)}
                           >
-                            <span className="text-[10px]">{selectedItems.includes(item) ? '☑' : '☐'}</span>
+                            <span className="text-xs">{selectedItems.includes(item) ? '☑' : '☐'}</span>
                             {compareBy === 'phase' ? item : formatPeriodLabel(item, compareBy === 'weekly' ? 'week' : 'month')}
                           </button>
                         ))}
@@ -471,7 +471,7 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
             {compareBy === 'overall' ? (
               <div className="flex items-center gap-2">
                 <div className="w-6 h-0.5" style={{ backgroundColor: '#3b82f6' }}></div>
-                <span className={`text-[10px] ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                <span className={`text-xs ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
                   Overall
                 </span>
               </div>
@@ -479,7 +479,7 @@ export function PnLDistributionChart({ trades, isDark }: PnLDistributionChartPro
               displayedKeys.map((key, index) => (
                 <div key={`legend-${key ?? 'item'}-${index}`} className="flex items-center gap-2">
                   <div className="w-6 h-0.5" style={{ backgroundColor: colors[index % colors.length] }}></div>
-                  <span className={`text-[10px] ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                  <span className={`text-xs ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
                     {compareBy === 'phase' ? key : formatPeriodLabel(key, compareBy === 'weekly' ? 'week' : 'month')}
                   </span>
                 </div>

@@ -1090,12 +1090,12 @@ export function DisciplineOverview() {
  <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h1
-                className={`text-3xl lg:text-4xl font-bold tracking-tight ${isDark ? "text-zinc-100" : "text-neutral-900"}`}
+                className={`text-3xl font-bold tracking-tight ${isDark ? "text-zinc-100" : "text-neutral-900"}`}
               >
                 Discipline Overview
               </h1>
               <p
-                className={`mt-2 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
+                className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
               >
                 Execution quality and rule adherence across all trades
               </p>
@@ -1120,7 +1120,7 @@ export function DisciplineOverview() {
                       onClick={() =>
                         setShowPhaseDropdown(!showPhaseDropdown)
                       }
-                      className={`min-w-[140px] px-3 py-2 rounded-xl text-[15px] font-semibold flex items-center justify-between gap-2 ${
+                      className={`min-w-[140px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-2 ${
                         isDark
                           ? "bg-zinc-800 text-zinc-200 border-zinc-700 hover:bg-zinc-750"
                           : "bg-white text-neutral-900 border-neutral-300 hover:bg-zinc-50"
@@ -1223,7 +1223,7 @@ export function DisciplineOverview() {
                       <button
                         key={gran}
                         onClick={() => setGranularity(gran)}
-                        className={`px-4 py-2.5 text-[15px] font-semibold capitalize transition-colors ${
+                        className={`px-4 py-2.5 text-sm font-semibold capitalize transition-colors ${
                           granularity === gran
                             ? isDark
                               ? "bg-blue-600 text-white"
@@ -1251,7 +1251,7 @@ export function DisciplineOverview() {
                   <select
                     value={range}
                     onChange={(e) => setRange(e.target.value)}
-                    className={`px-4 py-2.5 rounded-xl text-[15px] font-semibold ${
+                    className={`px-4 py-2.5 rounded-xl text-sm font-semibold ${
                       isDark
                         ? "bg-zinc-800 text-zinc-200 border-zinc-700"
                         : "bg-white text-neutral-900 border-neutral-300"
@@ -1280,7 +1280,7 @@ export function DisciplineOverview() {
                       e.target.value as "allTime" | "trend",
                     )
                   }
-                  className={`px-4 py-2.5 rounded-xl text-[15px] font-semibold ${
+                  className={`px-4 py-2.5 rounded-xl text-sm font-semibold ${
                     isDark
                       ? "bg-zinc-800 text-zinc-200 border-zinc-700"
                       : "bg-white text-neutral-900 border-neutral-300"
@@ -1384,7 +1384,7 @@ export function DisciplineOverview() {
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="size-5 text-emerald-600" />
                       <h3
-                        className={`text-[15px] font-semibold ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
+                        className={`text-sm font-semibold ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
                       >
                         Best Discipline Area
                       </h3>
@@ -1416,7 +1416,7 @@ export function DisciplineOverview() {
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="size-5 text-orange-600" />
                       <h3
-                        className={`text-[15px] font-semibold ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
+                        className={`text-sm font-semibold ${isDark ? "text-zinc-400" : "text-neutral-600"}`}
                       >
                         Worst Discipline Area
                       </h3>
@@ -1466,7 +1466,7 @@ export function DisciplineOverview() {
                           <div className="flex items-center gap-3 mb-1">
                             {getIndicator(stopLossAdherence)}
                             <span
-                              className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                              className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                             >
                               Stop Loss Adherence
                             </span>
@@ -1661,7 +1661,7 @@ export function DisciplineOverview() {
                               positionSizingDiscipline,
                             )}
                             <span
-                              className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                              className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                             >
                               Position Sizing Discipline
                             </span>
@@ -1823,7 +1823,7 @@ export function DisciplineOverview() {
                         <div className="flex items-center gap-3 mb-1">
                           {getIndicator(riskRewardAdherence)}
                           <span
-                            className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                            className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                           >
                             Risk-Reward Adherence (≥1:3)
                           </span>
@@ -1856,7 +1856,7 @@ export function DisciplineOverview() {
                           <div className="flex items-center gap-3 mb-1">
                             {getIndicator(strikeDiscipline)}
                             <span
-                              className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                              className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                             >
                               Strike Discipline (ITM/ATM)
                             </span>
@@ -2068,7 +2068,7 @@ export function DisciplineOverview() {
                             targetAchievementConsistency,
                           )}
                           <span
-                            className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                            className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                           >
                             Target Achievement Consistency
                           </span>
@@ -2106,7 +2106,7 @@ export function DisciplineOverview() {
                               tradePlanningDiscipline,
                             )}
                             <span
-                              className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                              className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                             >
                               Trade Planning
                             </span>
@@ -2597,7 +2597,7 @@ export function DisciplineOverview() {
                           <div className="flex items-center gap-3 mb-1">
                             {getIndicator(100 - avgEntryDeviation * 10)}
                             <span
-                              className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                              className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                             >
                               Planned vs Actual Entry
                             </span>
@@ -2787,7 +2787,7 @@ export function DisciplineOverview() {
                           <div className="flex items-center gap-3 mb-1">
                             {getIndicator(100 - avgExitDrift * 10)}
                             <span
-                              className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                              className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                             >
                               Planned vs Actual Exit
                             </span>
@@ -2977,7 +2977,7 @@ export function DisciplineOverview() {
                           <div className="flex items-center gap-3 mb-1">
                             {getIndicator(100 - avgSizeDeviation * 5)}
                             <span
-                              className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                              className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                             >
                               Position Size Drift
                             </span>
@@ -3175,7 +3175,7 @@ export function DisciplineOverview() {
                         <div className="flex items-center gap-3 mb-1">
                           {getIndicator(overtradingDiscipline)}
                           <span
-                            className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                            className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                           >
                             Overtrading Discipline
                           </span>
@@ -3207,7 +3207,7 @@ export function DisciplineOverview() {
                         <div className="flex items-center gap-3 mb-1">
                           {getIndicator(dailyLossDiscipline)}
                           <span
-                            className={`text-[15px] font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
+                            className={`text-sm font-semibold ${isDark ? "text-zinc-200" : "text-neutral-900"}`}
                           >
                             Daily Loss Discipline
                           </span>

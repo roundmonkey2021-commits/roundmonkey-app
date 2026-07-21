@@ -119,10 +119,10 @@ export function EmotionPhaseTable({
           <div className="grid grid-cols-4 gap-3 mb-4">
             {mostFrequent && (
               <div className={`p-3.5 rounded-lg ${isDark ? 'bg-zinc-800/60 border border-zinc-700/50' : 'bg-neutral-50 border border-neutral-200/50'} transition-all hover:border-opacity-100`}>
-                <div className={`text-[9px] uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <div className={`text-xs uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Most Frequent
                 </div>
-                <div className={`text-[15px] font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
+                <div className={`text-sm font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
                   {mostFrequent.emotion}
                 </div>
                 <div className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
@@ -133,10 +133,10 @@ export function EmotionPhaseTable({
 
             {bestPerformer && (
               <div className={`p-3.5 rounded-lg ${isDark ? 'bg-zinc-800/60 border border-zinc-700/50' : 'bg-neutral-50 border border-neutral-200/50'} transition-all hover:border-opacity-100`}>
-                <div className={`text-[9px] uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <div className={`text-xs uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Best Performer
                 </div>
-                <div className={`text-[15px] font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
+                <div className={`text-sm font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
                   {bestPerformer.emotion}
                 </div>
                 <div className={`text-xs font-bold ${isDark ? 'text-[#22c55e]' : 'text-[#16a34a]'}`}>
@@ -147,10 +147,10 @@ export function EmotionPhaseTable({
 
             {worstPerformer && (
               <div className={`p-3.5 rounded-lg ${isDark ? 'bg-zinc-800/60 border border-zinc-700/50' : 'bg-neutral-50 border border-neutral-200/50'} transition-all hover:border-opacity-100`}>
-                <div className={`text-[9px] uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <div className={`text-xs uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Worst Performer
                 </div>
-                <div className={`text-[15px] font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
+                <div className={`text-sm font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
                   {worstPerformer.emotion}
                 </div>
                 <div className={`text-xs font-bold ${isDark ? 'text-[#ef4444]' : 'text-[#dc2626]'}`}>
@@ -161,10 +161,10 @@ export function EmotionPhaseTable({
 
             {highestWinRate && (
               <div className={`p-3.5 rounded-lg ${isDark ? 'bg-zinc-800/60 border border-zinc-700/50' : 'bg-neutral-50 border border-neutral-200/50'} transition-all hover:border-opacity-100`}>
-                <div className={`text-[9px] uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <div className={`text-xs uppercase tracking-widest font-extrabold mb-1.5 ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Highest Win Rate
                 </div>
-                <div className={`text-[15px] font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
+                <div className={`text-sm font-bold leading-tight mb-0.5 ${isDark ? 'text-zinc-50' : 'text-neutral-900'}`}>
                   {highestWinRate.emotion}
                 </div>
                 <div className={`text-xs font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
@@ -197,13 +197,13 @@ export function EmotionPhaseTable({
           <div className={`mb-4 p-4 rounded-lg ${isDark ? 'bg-zinc-800/40 border border-zinc-700/50' : 'bg-neutral-50/50 border border-neutral-200/50'}`}>
             {/* Chart Mode Selector */}
             <div className="flex items-center justify-between mb-4">
-              <div className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+              <div className={`text-xs font-bold uppercase tracking-widest ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                 Emotional Analytics
               </div>
               <div className={`flex items-center gap-1 p-0.5 rounded-md ${isDark ? 'bg-zinc-900 border border-zinc-700' : 'bg-white border border-neutral-200'}`}>
                 <button
                   onClick={() => setChartMode('avgPnL')}
-                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-bold uppercase tracking-widest rounded transition-colors ${
                     chartMode === 'avgPnL'
                       ? isDark ? 'bg-blue-600 text-white' : 'bg-blue-500 text-white'
                       : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-neutral-600 hover:text-neutral-900'
@@ -213,7 +213,7 @@ export function EmotionPhaseTable({
                 </button>
                 <button
                   onClick={() => setChartMode('totalPnL')}
-                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-bold uppercase tracking-widest rounded transition-colors ${
                     chartMode === 'totalPnL'
                       ? isDark ? 'bg-blue-600 text-white' : 'bg-blue-500 text-white'
                       : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-neutral-600 hover:text-neutral-900'
@@ -223,7 +223,7 @@ export function EmotionPhaseTable({
                 </button>
                 <button
                   onClick={() => setChartMode('avgPoints')}
-                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-bold uppercase tracking-widest rounded transition-colors ${
                     chartMode === 'avgPoints'
                       ? isDark ? 'bg-blue-600 text-white' : 'bg-blue-500 text-white'
                       : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-neutral-600 hover:text-neutral-900'
@@ -233,7 +233,7 @@ export function EmotionPhaseTable({
                 </button>
                 <button
                   onClick={() => setChartMode('frequency')}
-                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-bold uppercase tracking-widest rounded transition-colors ${
                     chartMode === 'frequency'
                       ? isDark ? 'bg-blue-600 text-white' : 'bg-blue-500 text-white'
                       : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-neutral-600 hover:text-neutral-900'
@@ -243,7 +243,7 @@ export function EmotionPhaseTable({
                 </button>
                 <button
                   onClick={() => setChartMode('winRate')}
-                  className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-bold uppercase tracking-widest rounded transition-colors ${
                     chartMode === 'winRate'
                       ? isDark ? 'bg-blue-600 text-white' : 'bg-blue-500 text-white'
                       : isDark ? 'text-zinc-400 hover:text-zinc-200' : 'text-neutral-600 hover:text-neutral-900'
@@ -320,7 +320,7 @@ export function EmotionPhaseTable({
               <tr className={`border-b-2 ${isDark ? 'border-zinc-700' : 'border-neutral-300'}`}>
                 {/* Emotion - Always visible */}
                 <th
-                  className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('emotion')}
                 >
                   Emotion {getSortIcon('emotion') && <span className="ml-1">{getSortIcon('emotion')}</span>}
@@ -328,7 +328,7 @@ export function EmotionPhaseTable({
 
                 {/* Trades - Expandable */}
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} transition-colors`}
                 >
                   <div className="flex items-center justify-end gap-2 w-full">
                     <span onClick={() => handleSort('trades')} className="cursor-pointer hover:text-zinc-300">
@@ -353,7 +353,7 @@ export function EmotionPhaseTable({
                 </th>
                 {expandedTrades && (
                   <th
-                    className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                    className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                     onClick={() => handleSort('percentage')}
                   >
                     % {getSortIcon('percentage') && <span className="ml-1">{getSortIcon('percentage')}</span>}
@@ -362,7 +362,7 @@ export function EmotionPhaseTable({
 
                 {/* Win Rate - Always visible */}
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} cursor-pointer hover:${isDark ? 'text-zinc-200' : 'text-neutral-800'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} cursor-pointer hover:${isDark ? 'text-zinc-200' : 'text-neutral-800'} transition-colors`}
                   onClick={() => handleSort('winRate')}
                 >
                   Win Rate {getSortIcon('winRate') && <span className="ml-1">{getSortIcon('winRate')}</span>}
@@ -370,7 +370,7 @@ export function EmotionPhaseTable({
 
                 {/* Avg Pts (Net) - Expandable */}
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                 >
                   <div className="flex items-center justify-end gap-2 w-full">
                     <span onClick={() => handleSort('avgPoints')} className="cursor-pointer hover:text-zinc-200">
@@ -396,13 +396,13 @@ export function EmotionPhaseTable({
                 {expandedAvgPts && (
                   <>
                     <th
-                      className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                      className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                       onClick={() => handleSort('avgPointsWin')}
                     >
                       Avg Pts (Win) {getSortIcon('avgPointsWin') && <span className="ml-1">{getSortIcon('avgPointsWin')}</span>}
                     </th>
                     <th
-                      className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                      className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                       onClick={() => handleSort('avgPointsLoss')}
                     >
                       Avg Pts (Loss) {getSortIcon('avgPointsLoss') && <span className="ml-1">{getSortIcon('avgPointsLoss')}</span>}
@@ -412,7 +412,7 @@ export function EmotionPhaseTable({
 
                 {/* Avg PnL - Expandable */}
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-extrabold ${isDark ? 'text-zinc-200' : 'text-neutral-800'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-extrabold ${isDark ? 'text-zinc-200' : 'text-neutral-800'} transition-colors`}
                 >
                   <div className="flex items-center justify-end gap-2 w-full">
                     <span onClick={() => handleSort('avgPnL')} className="cursor-pointer hover:text-zinc-100">
@@ -438,13 +438,13 @@ export function EmotionPhaseTable({
                 {expandedAvgPnL && (
                   <>
                     <th
-                      className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                      className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                       onClick={() => handleSort('avgWin')}
                     >
                       Avg Win {getSortIcon('avgWin') && <span className="ml-1">{getSortIcon('avgWin')}</span>}
                     </th>
                     <th
-                      className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                      className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                       onClick={() => handleSort('avgLoss')}
                     >
                       Avg Loss {getSortIcon('avgLoss') && <span className="ml-1">{getSortIcon('avgLoss')}</span>}
@@ -456,7 +456,7 @@ export function EmotionPhaseTable({
                 {phase === 'Entry' && (
                   <>
                     <th
-                      className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                      className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                     >
                       <div className="flex items-center justify-end gap-2 w-full">
                         <span onClick={() => handleSort('avgLotSize' as keyof EmotionTableData)} className="cursor-pointer hover:text-zinc-200">
@@ -482,13 +482,13 @@ export function EmotionPhaseTable({
                     {expandedLotSize && (
                       <>
                         <th
-                          className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                          className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                           onClick={() => handleSort('avgWinningLotSize' as keyof EmotionTableData)}
                         >
                           Avg Winning Lot Size {getSortIcon('avgWinningLotSize' as keyof EmotionTableData) && <span className="ml-1">{getSortIcon('avgWinningLotSize' as keyof EmotionTableData)}</span>}
                         </th>
                         <th
-                          className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                          className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                           onClick={() => handleSort('avgLosingLotSize' as keyof EmotionTableData)}
                         >
                           Avg Losing Lot Size {getSortIcon('avgLosingLotSize' as keyof EmotionTableData) && <span className="ml-1">{getSortIcon('avgLosingLotSize' as keyof EmotionTableData)}</span>}
@@ -502,7 +502,7 @@ export function EmotionPhaseTable({
                 {(phase === 'Entry' || phase === 'In-Trade') && (
                   <>
                     <th
-                      className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                      className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                     >
                       <div className="flex items-center justify-end gap-2 w-full">
                         <span onClick={() => handleSort('avgHoldTime' as keyof EmotionTableData)} className="cursor-pointer hover:text-zinc-200">
@@ -528,13 +528,13 @@ export function EmotionPhaseTable({
                     {expandedHoldTime && (
                       <>
                         <th
-                          className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                          className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                           onClick={() => handleSort('avgWinnerHoldTime' as keyof EmotionTableData)}
                         >
                           Avg Winner Hold Time {getSortIcon('avgWinnerHoldTime' as keyof EmotionTableData) && <span className="ml-1">{getSortIcon('avgWinnerHoldTime' as keyof EmotionTableData)}</span>}
                         </th>
                         <th
-                          className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                          className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                           onClick={() => handleSort('avgLoserHoldTime' as keyof EmotionTableData)}
                         >
                           Avg Loser Hold Time {getSortIcon('avgLoserHoldTime' as keyof EmotionTableData) && <span className="ml-1">{getSortIcon('avgLoserHoldTime' as keyof EmotionTableData)}</span>}
@@ -548,7 +548,7 @@ export function EmotionPhaseTable({
                 {(phase === 'Exit' || phase === 'Post-Exit') && (
                   <>
                     <th
-                      className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                      className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-bold ${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                     >
                       <div className="flex items-center justify-end gap-2 w-full">
                         <span onClick={() => handleSort('avgReEntryTime' as keyof EmotionTableData)} className="cursor-pointer hover:text-zinc-200">
@@ -574,13 +574,13 @@ export function EmotionPhaseTable({
                     {expandedReEntry && (
                       <>
                         <th
-                          className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                          className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                           onClick={() => handleSort('avgReEntryAfterWin' as keyof EmotionTableData)}
                         >
                           Avg Re-Entry After Win {getSortIcon('avgReEntryAfterWin' as keyof EmotionTableData) && <span className="ml-1">{getSortIcon('avgReEntryAfterWin' as keyof EmotionTableData)}</span>}
                         </th>
                         <th
-                          className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                          className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                           onClick={() => handleSort('avgReEntryAfterLoss' as keyof EmotionTableData)}
                         >
                           Avg Re-Entry After Loss {getSortIcon('avgReEntryAfterLoss' as keyof EmotionTableData) && <span className="ml-1">{getSortIcon('avgReEntryAfterLoss' as keyof EmotionTableData)}</span>}
@@ -669,10 +669,10 @@ export function EmotionPhaseTable({
                         {formatIndianCurrency(row.avgPnL)}
                       </span>
                       {data.length > 1 && row.avgPnL === maxPnL && maxPnL !== minPnL && (
-                        <span className={`text-[10px] ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-400'}`}>↑</span>
+                        <span className={`text-xs ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-400'}`}>↑</span>
                       )}
                       {data.length > 1 && row.avgPnL === minPnL && maxPnL !== minPnL && (
-                        <span className={`text-[10px] ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-400'}`}>↓</span>
+                        <span className={`text-xs ml-1 ${isDark ? 'text-zinc-500' : 'text-neutral-400'}`}>↓</span>
                       )}
                     </td>
                     {/* Avg Win and Avg Loss - Expanded */}

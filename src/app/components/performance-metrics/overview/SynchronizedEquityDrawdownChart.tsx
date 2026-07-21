@@ -379,7 +379,7 @@ export function SynchronizedEquityDrawdownChart({ trades, isDark, timeFrame, onS
                       }`}
                       style={{ width: `${widthPercent}%` }}
                     >
-                      <p className={`text-[10px] font-medium truncate ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                      <p className={`text-xs font-medium truncate ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                         {segment.label}
                       </p>
                     </div>

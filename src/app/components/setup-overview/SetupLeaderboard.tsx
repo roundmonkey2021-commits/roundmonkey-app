@@ -97,84 +97,84 @@ export function SetupLeaderboard({ metrics, isDark, formatIndianCurrency, onSetu
             <thead>
               <tr className={`border-b-2 ${isDark ? 'border-zinc-700' : 'border-neutral-300'}`}>
                 <th
-                  className={`text-left py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-left py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('setup')}
                 >
                   Setup {getSortIcon('setup') && <span className="ml-1">{getSortIcon('setup')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('trades')}
                 >
                   Trades {getSortIcon('trades') && <span className="ml-1">{getSortIcon('trades')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('winRate')}
                 >
                   Win Rate {getSortIcon('winRate') && <span className="ml-1">{getSortIcon('winRate')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('avgPnL')}
                 >
                   Avg PnL {getSortIcon('avgPnL') && <span className="ml-1">{getSortIcon('avgPnL')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('avgPointsNet')}
                 >
                   Avg Pts (Net) {getSortIcon('avgPointsNet') && <span className="ml-1">{getSortIcon('avgPointsNet')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('avgPointsWin')}
                 >
                   Avg Pts (Win) {getSortIcon('avgPointsWin') && <span className="ml-1">{getSortIcon('avgPointsWin')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('avgPointsLoss')}
                 >
                   Avg Pts (Loss) {getSortIcon('avgPointsLoss') && <span className="ml-1">{getSortIcon('avgPointsLoss')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('avgWin')}
                 >
                   Avg Win {getSortIcon('avgWin') && <span className="ml-1">{getSortIcon('avgWin')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('avgLoss')}
                 >
                   Avg Loss {getSortIcon('avgLoss') && <span className="ml-1">{getSortIcon('avgLoss')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('profitFactor')}
                 >
                   PF {getSortIcon('profitFactor') && <span className="ml-1">{getSortIcon('profitFactor')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('expectancy')}
                 >
                   Expectancy {getSortIcon('expectancy') && <span className="ml-1">{getSortIcon('expectancy')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('avgHoldTime')}
                 >
                   Avg Hold {getSortIcon('avgHoldTime') && <span className="ml-1">{getSortIcon('avgHoldTime')}</span>}
                 </th>
                 <th
-                  className={`text-right py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
                   onClick={() => handleSort('plannedRate')}
                 >
                   Planned % {getSortIcon('plannedRate') && <span className="ml-1">{getSortIcon('plannedRate')}</span>}
                 </th>
-                <th className={`text-center py-3 px-3 text-xs uppercase tracking-wider font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
+                <th className={`text-center py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
                   Last 10
                 </th>
               </tr>
