@@ -1,6 +1,6 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell } from 'recharts';
 import { Trade } from '../../../hooks/useTrades';
-import { calculatePnL, sortTradesByEntryTime } from '../../../utils/tradeCalculations';
+import { calculatePnL } from '../../../utils/tradeCalculations';
 
 interface PnLPerTradeChartProps {
   trades: Trade[];
@@ -92,8 +92,12 @@ export function PnLPerTradeChart({ trades, isDark, timeFrame, sharedHoverIndex, 
     if (trades.length === 0) return [];
 
     if (timeFrame === 'trades') {
-      // Sort trades by  ENTRY time first to match equity chart
-    const sortedTrades = sortTradesByEntryTime(trades);
+      // Sort trades by exit date first to match equity chart
+      const sortedTrades = [...trades].sort((a, b) => {
+        const dateA = new Date(a.exitDate!).getTime();
+        const dateB = new Date(b.exitDate!).getTime();
+        return dateA - dateB;
+      });
 
       // Show P&L per individual trade with full trade data
       return sortedTrades.map((trade, idx) => {
