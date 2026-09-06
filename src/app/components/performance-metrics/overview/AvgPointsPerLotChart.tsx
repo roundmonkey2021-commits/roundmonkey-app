@@ -3,6 +3,7 @@ import { calculatePnL, calculatePointsCaptured } from '../../../utils/tradeCalcu
 
 interface Trade {
   id: string;
+  timestamp: string;
   entryDate: string;
   exitDate?: string;
   entryPremium: number;
@@ -97,12 +98,10 @@ export function AvgPointsPerLotChart({ trades, isDark, timeFrame, sharedHoverInd
 
   const chartData = (() => {
     if (timeFrame === 'trades') {
-      // Sort trades by exit date first to match equity chart
-      const sortedTrades = [...trades].sort((a, b) => {
-        const dateA = new Date(a.exitDate!).getTime();
-        const dateB = new Date(b.exitDate!).getTime();
-        return dateA - dateB;
-      });
+      // Sort by entry timestamp — canonical order matching Trade History
+      const sortedTrades = [...trades].sort((a, b) =>
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      );
 
       // Show individual trades
       return sortedTrades.map((trade, idx) => {

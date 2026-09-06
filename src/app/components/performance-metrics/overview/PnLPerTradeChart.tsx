@@ -92,12 +92,10 @@ export function PnLPerTradeChart({ trades, isDark, timeFrame, sharedHoverIndex, 
     if (trades.length === 0) return [];
 
     if (timeFrame === 'trades') {
-      // Sort trades by exit date first to match equity chart
-      const sortedTrades = [...trades].sort((a, b) => {
-        const dateA = new Date(a.exitDate!).getTime();
-        const dateB = new Date(b.exitDate!).getTime();
-        return dateA - dateB;
-      });
+      // Sort by entry timestamp — canonical order matching Trade History
+      const sortedTrades = [...trades].sort((a, b) =>
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      );
 
       // Show P&L per individual trade with full trade data
       return sortedTrades.map((trade, idx) => {

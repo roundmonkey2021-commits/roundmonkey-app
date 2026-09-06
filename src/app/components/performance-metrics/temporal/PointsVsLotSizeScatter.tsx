@@ -10,8 +10,9 @@ interface PointsVsLotSizeScatterProps {
 export function PointsVsLotSizeScatter({ trades, isDark }: PointsVsLotSizeScatterProps) {
   // Calculate points captured for each trade
   const getScatterData = () => {
-    return trades
+    return [...trades]
       .filter(trade => trade.exitPremium !== undefined && trade.quantity > 0)
+      .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
       .map((trade, idx) => {
         // Calculate P&L using the centralized function
         const pnl = calculatePnL(trade);

@@ -5,6 +5,7 @@ import { parsePhaseLabel } from "../../../utils/phaseUtils";
 
 interface Trade {
   id: string;
+  timestamp: string;
   entryDate: string;
   exitDate?: string;
   entryPremium: number;
@@ -77,7 +78,7 @@ export function SynchronizedEquityDrawdownChart({ trades, isDark, timeFrame, onS
   const generateChartData = () => {
     const closedTrades = [...trades]
       .filter(t => t.exitDate && (t.exitPremium !== undefined && t.exitPremium !== null))
-      .sort((a, b) => new Date(a.exitDate!).getTime() - new Date(b.exitDate!).getTime());
+      .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
     if (closedTrades.length === 0) return [];
 
