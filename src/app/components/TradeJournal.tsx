@@ -1301,15 +1301,15 @@ export function TradeJournal() {
                       <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
                         <div className="space-y-1.5">
                           <Label htmlFor="planEntryPrice" className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>Plan Entry</Label>
-                          <Input id="planEntryPrice" type="number" step="1" {...register("planEntryPrice")} placeholder="150" className={`h-9 rounded-lg text-sm font-mono ${isDark ? "bg-zinc-900 border-zinc-700 text-zinc-100" : "bg-white border-neutral-200 text-neutral-900"}`} />
+                          <Input id="planEntryPrice" type="number" step="0.05" {...register("planEntryPrice")} placeholder="150" className={`h-9 rounded-lg text-sm font-mono ${isDark ? "bg-zinc-900 border-zinc-700 text-zinc-100" : "bg-white border-neutral-200 text-neutral-900"}`} />
                         </div>
                         <div className="space-y-1.5">
                           <Label htmlFor="planExitPrice" className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>Plan Target</Label>
-                          <Input id="planExitPrice" type="number" step="1" {...register("planExitPrice")} placeholder="175" className={`h-9 rounded-lg text-sm font-mono ${isDark ? "bg-zinc-900 border-zinc-700 text-zinc-100" : "bg-white border-neutral-200 text-neutral-900"}`} />
+                          <Input id="planExitPrice" type="number" step="0.05" {...register("planExitPrice")} placeholder="175" className={`h-9 rounded-lg text-sm font-mono ${isDark ? "bg-zinc-900 border-zinc-700 text-zinc-100" : "bg-white border-neutral-200 text-neutral-900"}`} />
                         </div>
                         <div className="space-y-1.5">
                           <Label htmlFor="planStopLoss" className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>Plan SL</Label>
-                          <Input id="planStopLoss" type="number" step="1" {...register("planStopLoss")} placeholder="140" className={`h-9 rounded-lg text-sm font-mono ${isDark ? "bg-zinc-900 border-zinc-700 text-zinc-100" : "bg-white border-neutral-200 text-neutral-900"}`} />
+                          <Input id="planStopLoss" type="number" step="0.05" {...register("planStopLoss")} placeholder="140" className={`h-9 rounded-lg text-sm font-mono ${isDark ? "bg-zinc-900 border-zinc-700 text-zinc-100" : "bg-white border-neutral-200 text-neutral-900"}`} />
                         </div>
                         <div className="space-y-1.5">
                           <Label htmlFor="planLotSize" className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>Plan Lots</Label>
