@@ -45,6 +45,10 @@ export function WeekdayAnalytics({ trades, isDark, formatIndianCurrency }: Weekd
   const isExpanded = (row: string, metric: string) => {
     return expandedMetric?.row === row && expandedMetric?.metric === metric;
   };
+    const formatSignedRupees = (val: number): string => {
+    const sign = val < 0 ? '-' : '';
+    return `${sign}₹${formatIndianCurrency(Math.abs(val))}`;
+  };
 
   // Format time duration
   const formatDuration = (minutes: number): string => {
@@ -219,9 +223,13 @@ export function WeekdayAnalytics({ trades, isDark, formatIndianCurrency }: Weekd
   }, [trades]);
 
   // Summary cards
-  const bestPerformingDay = weekdayData.length > 0
-    ? weekdayData.reduce((best, curr) => curr.totalPnL > best.totalPnL ? curr : best)
-    : null;
+ 
+  const bestPerformingDay = useMemo(() => {
+    const profitableDays = weekdayData.filter(d => d.totalPnL > 0);
+    if (profitableDays.length === 0) return null;
+    return profitableDays.reduce((best, curr) => curr.totalPnL > best.totalPnL ? curr : best);
+  }, [weekdayData]);
+
 
   const mostActiveDay = weekdayData.length > 0
     ? weekdayData.reduce((best, curr) => curr.trades > best.trades ? curr : best)
@@ -255,19 +263,30 @@ export function WeekdayAnalytics({ trades, isDark, formatIndianCurrency }: Weekd
         {/* Compact Summary Cards */}
         {weekdayData.length > 0 && (
           <div className="mb-4 grid grid-cols-3 gap-3">
-            {bestPerformingDay && (
-              <div className={`p-3 rounded-md ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
-                <div className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
-                  Best Performing Day
-                </div>
-                <div className={`mt-1 text-sm font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                  {bestPerformingDay.weekday}
-                </div>
-                <div className={`text-xs ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                  ₹{formatIndianCurrency(bestPerformingDay.totalPnL)}
-                </div>
+            <div className={`p-3 rounded-md ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
+              <div className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
+                Best Performing Day
               </div>
-            )}
+              {bestPerformingDay ? (
+                <>
+                  <div className={`mt-1 text-sm font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
+                    {bestPerformingDay.weekday}
+                  </div>
+                  <div className={`text-xs ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                    {formatSignedRupees(bestPerformingDay.totalPnL)}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className={`mt-1 text-sm font-bold ${isDark ? 'text-zinc-400' : 'text-neutral-500'}`}>
+                    None yet
+                  </div>
+                  <div className={`text-xs ${isDark ? 'text-zinc-500' : 'text-neutral-400'}`}>
+                    No profitable day yet
+                  </div>
+                </>
+              )}
+            </div>
             {mostActiveDay && (
               <div className={`p-3 rounded-md ${isDark ? 'bg-zinc-800/50' : 'bg-neutral-50'}`}>
                 <div className={`text-xs uppercase tracking-widest ${isDark ? 'text-zinc-500' : 'text-neutral-500'}`}>
@@ -423,8 +442,7 @@ export function WeekdayAnalytics({ trades, isDark, formatIndianCurrency }: Weekd
                       </td>
                       <td className={`py-2.5 px-3 text-right tabular-nums ${item.avgPnL >= 0 ? 'text-emerald-500' : 'text-red-500'} relative`}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <span>₹{formatIndianCurrency(Math.abs(item.avgPnL))}</span>
-                          {item.avgPnL < 0 && <span className="text-red-500">−</span>}
+                          <span>{formatSignedRupees(item.avgPnL)}</span>
                           <button
                             onClick={() => toggleMetric(item.weekday, 'avgPnL')}
                             className={`p-0.5 rounded border transition-all ${
@@ -446,14 +464,13 @@ export function WeekdayAnalytics({ trades, isDark, formatIndianCurrency }: Weekd
                             </div>
                             <div className="flex items-center gap-2">
                               <span className={isDark ? 'text-zinc-400' : 'text-neutral-500'}>Avg Loser:</span>
-                              <span className="text-red-500 font-medium">₹{formatIndianCurrency(Math.abs(item.avgLoser))}{item.avgLoser < 0 ? '−' : ''}</span>
+                              <span className="text-red-500 font-medium">{formatSignedRupees(item.avgLoser)}</span>
                             </div>
                           </div>
                         )}
                       </td>
                       <td className={`py-2.5 px-3 text-right tabular-nums font-semibold ${item.totalPnL >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
-                        ₹{formatIndianCurrency(Math.abs(item.totalPnL))}
-                        {item.totalPnL < 0 && <span className="text-red-500 ml-1">−</span>}
+                        {formatSignedRupees(item.totalPnL)}
                       </td>
                       <td className={`py-2.5 px-3 text-right tabular-nums ${isDark ? 'text-zinc-300' : 'text-neutral-700'} relative`}>
                         <div className="flex items-center justify-end gap-1.5">
