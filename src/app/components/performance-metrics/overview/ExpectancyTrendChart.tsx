@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Area, AreaChart } from 'recharts';
+import { Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Area, AreaChart } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
 import { Trade } from '../../../hooks/useTrades';
@@ -13,68 +13,91 @@ interface ExpectancyTrendChartProps {
 export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartProps) {
   const [timeFrame, setTimeFrame] = useState<'weeks' | 'months'>('weeks');
 
-  // Format currency for Indian numbering system
+  // Format currency for Indian numbering system (preserves '-' sign for negative values)
   const formatIndianCurrency = (value: number): string => {
+    const sign = value < 0 ? '-' : '';
     const absValue = Math.abs(value);
     if (absValue >= 10000000) {
-      return `${(absValue / 10000000).toFixed(2)}Cr`;
+      return `${sign}₹${(absValue / 10000000).toFixed(2)}Cr`;
     } else if (absValue >= 100000) {
-      return `${(absValue / 100000).toFixed(2)}L`;
+      return `${sign}₹${(absValue / 100000).toFixed(2)}L`;
     } else if (absValue >= 1000) {
-      return `${(absValue / 1000).toFixed(2)}K`;
+      return `${sign}₹${(absValue / 1000).toFixed(2)}K`;
     }
-    return absValue.toFixed(0);
+    return `${sign}₹${absValue.toFixed(0)}`;
   };
 
   const formatAxisCurrency = (value: number): string => {
     if (value === 0) return '0';
+    const sign = value < 0 ? '-' : '';
     const absValue = Math.abs(value);
     if (absValue >= 100000) {
-      return `${value < 0 ? '-' : ''}${(absValue / 100000).toFixed(1)}L`;
+      return `${sign}${(absValue / 100000).toFixed(1)}L`;
     } else if (absValue >= 1000) {
-      return `${value < 0 ? '-' : ''}${(absValue / 1000).toFixed(1)}K`;
+      return `${sign}${(absValue / 1000).toFixed(1)}K`;
     }
     return value.toString();
   };
 
+  // Parse trade exit date safely in IST without UTC-midnight day shift
+  const parseTradeDateIST = (dateInput: string | Date): Date => {
+    if (dateInput instanceof Date) return dateInput;
+    const raw = String(dateInput).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      return new Date(`${raw}T00:00:00+05:30`);
+    }
+    return new Date(raw);
+  };
+
   const getChartData = () => {
     const tradesByPeriod: { [key: string]: typeof trades } = {};
-    const periodDates: { [key: string]: Date } = {}; // Track actual date for sorting
-    
+    const periodDates: { [key: string]: Date } = {};
+
     trades.forEach(trade => {
-      const exitDate = new Date(trade.exitDate!);
+      const exitDate = parseTradeDateIST(trade.exitDate!);
       let periodKey: string;
-      
+      let bucketDate: Date;
+
       if (timeFrame === 'weeks') {
+        // Align trading week to Monday (not Sunday)
         const weekStart = new Date(exitDate);
-        weekStart.setDate(exitDate.getDate() - exitDate.getDay());
-        periodKey = weekStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        const day = exitDate.getDay();
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+        weekStart.setDate(exitDate.getDate() + diffToMonday);
+        weekStart.setHours(0, 0, 0, 0);
+        bucketDate = weekStart;
+        periodKey = weekStart.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          timeZone: 'Asia/Kolkata',
+        });
       } else {
-        periodKey = exitDate.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+        bucketDate = new Date(exitDate.getFullYear(), exitDate.getMonth(), 1);
+        periodKey = exitDate.toLocaleDateString('en-GB', {
+          month: 'short',
+          year: '2-digit',
+          timeZone: 'Asia/Kolkata',
+        });
       }
-      
+
       if (!tradesByPeriod[periodKey]) {
         tradesByPeriod[periodKey] = [];
-        periodDates[periodKey] = exitDate; // Store the first occurrence date
+        periodDates[periodKey] = bucketDate;
       }
       tradesByPeriod[periodKey].push(trade);
     });
-    
+
     return Object.entries(tradesByPeriod)
       .map(([period, periodTrades]) => {
-        const totalPnL = periodTrades.reduce((sum, t) => {
-          const pnl = calculatePnL(t);
-          return sum + pnl;
-        }, 0);
-        
+        const totalPnL = periodTrades.reduce((sum, t) => sum + calculatePnL(t), 0);
         const expectancyValue = totalPnL / periodTrades.length;
-        
+
         return {
           period,
           expectancy: expectancyValue,
           trades: periodTrades.length,
-          totalPnL: totalPnL,
-          sortDate: periodDates[period] // Include for sorting
+          totalPnL,
+          sortDate: periodDates[period],
         };
       })
       .sort((a, b) => a.sortDate.getTime() - b.sortDate.getTime());
@@ -85,12 +108,10 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
   if (trades.length === 0) {
     return (
       <Card
-  className={`rounded-2xl border shadow-sm ${
-    isDark
-      ? 'bg-zinc-900 border-zinc-800'
-      : 'bg-white border-neutral-200'
-  }`}
->
+        className={`rounded-2xl border shadow-sm ${
+          isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'
+        }`}
+      >
         <CardHeader>
           <CardTitle className={isDark ? 'text-zinc-100' : 'text-neutral-900'}>
             Expectancy Trend Per Trade
@@ -107,20 +128,18 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
 
   return (
     <Card
-  className={`rounded-2xl border shadow-sm ${
-    isDark
-      ? 'bg-zinc-900 border-zinc-800'
-      : 'bg-white border-neutral-200'
-  }`}
->
+      className={`rounded-2xl border shadow-sm ${
+        isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-neutral-200'
+      }`}
+    >
       <CardHeader>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle
-  className={`text-lg font-semibold ${
-    isDark ? 'text-zinc-100' : 'text-neutral-900'
-  }`}
->
+              className={`text-lg font-semibold ${
+                isDark ? 'text-zinc-100' : 'text-neutral-900'
+              }`}
+            >
               Expectancy Trend Per Trade
             </CardTitle>
             <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-500'} mt-1`}>
@@ -156,13 +175,13 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
             >
               <defs>
                 <linearGradient id="expectancyGradient" x1="0" y1="0" x2="0" y2="1">
-<stop offset="5%" stopColor={isDark ? '#22c55e' : '#16a34a'} stopOpacity={0.18}/>
-<stop offset="95%" stopColor={isDark ? '#22c55e' : '#16a34a'} stopOpacity={0}/>
+                  <stop offset="5%" stopColor={isDark ? '#22c55e' : '#16a34a'} stopOpacity={0.18} />
+                  <stop offset="95%" stopColor={isDark ? '#22c55e' : '#16a34a'} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid 
-                strokeDasharray="3 3" 
-                stroke={isDark ? '#27272a' : '#e5e5e5'} 
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke={isDark ? '#27272a' : '#e5e5e5'}
                 vertical={false}
               />
               <XAxis
@@ -177,44 +196,43 @@ export function ExpectancyTrendChart({ trades, isDark }: ExpectancyTrendChartPro
                 tickFormatter={formatAxisCurrency}
                 tick={{ fill: isDark ? '#a1a1aa' : '#737373' }}
               />
-              <Tooltip 
+              <Tooltip
                 contentStyle={{
                   backgroundColor: isDark ? '#18181b' : '#ffffff',
                   border: `1px solid ${isDark ? '#3f3f46' : '#e5e5e5'}`,
                   borderRadius: '8px',
-                  color: isDark ? '#fafafa' : '#09090b'
+                  color: isDark ? '#fafafa' : '#09090b',
                 }}
                 formatter={(value: any, name: string, props: any) => {
                   if (name === 'expectancy') {
-                    const expectancyValue = `${value >= 0 ? '+' : ''}₹${formatIndianCurrency(value)}`;
+                    const numVal = Number(value);
+                    const expectancyValue = `${numVal > 0 ? '+' : ''}${formatIndianCurrency(numVal)}`;
                     const tradesText = `${props.payload.trades} ${props.payload.trades === 1 ? 'trade' : 'trades'}`;
-                    const pnlText = `Total P&L: ${props.payload.totalPnL >= 0 ? '+' : ''}₹${formatIndianCurrency(props.payload.totalPnL)}`;
-                    return [expectancyValue + ' • ' + tradesText + ' • ' + pnlText, 'Expectancy Per Trade'];
+                    const totalPnl = Number(props.payload.totalPnL);
+                    const pnlText = `Total P&L: ${totalPnl > 0 ? '+' : ''}${formatIndianCurrency(totalPnl)}`;
+                    return [`${expectancyValue} • ${tradesText} • ${pnlText}`, 'Expectancy Per Trade'];
                   }
                   return [value, name];
                 }}
               />
-              {/* Zero baseline reference - stronger than grid */}
-              <ReferenceLine 
-                y={0} 
-                stroke={isDark ? '#52525b' : '#737373'} 
+              <ReferenceLine
+                y={0}
+                stroke={isDark ? '#52525b' : '#737373'}
                 strokeWidth={2}
               />
-              {/* Area fill under line */}
               <Area
                 type="monotoneX"
                 dataKey="expectancy"
                 stroke="none"
                 fill="url(#expectancyGradient)"
               />
-              {/* Line with subtle, desaturated color */}
-              <Line 
-                type="monotoneX" 
-                dataKey="expectancy" 
-stroke={isDark ? '#22c55e' : '#16a34a'}
-strokeWidth={2.5}
-dot={{ r: 3, fill: isDark ? '#22c55e' : '#16a34a' }}
-activeDot={{ r: 6, fill: isDark ? '#22c55e' : '#16a34a' }}
+              <Line
+                type="monotoneX"
+                dataKey="expectancy"
+                stroke={isDark ? '#22c55e' : '#16a34a'}
+                strokeWidth={2.5}
+                dot={{ r: 3, fill: isDark ? '#22c55e' : '#16a34a' }}
+                activeDot={{ r: 6, fill: isDark ? '#22c55e' : '#16a34a' }}
               />
             </AreaChart>
           </ResponsiveContainer>
