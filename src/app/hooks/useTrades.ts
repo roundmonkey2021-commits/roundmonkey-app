@@ -14,6 +14,7 @@ export interface Trade {
   entryPremium: number;
   exitPremium?: number;
   totalInvested?: number;
+  charges?: number;
   planEntryPrice?: number;
   planExitPrice?: number;
   planStopLoss?: number;
@@ -74,6 +75,7 @@ interface TradeRow {
   entry_premium: number;
   exit_premium?: number;
   total_invested?: number;
+  charges?: number;
   plan_entry_price?: number;
   plan_exit_price?: number;
   plan_stop_loss?: number;
@@ -136,6 +138,7 @@ function toTradeRow(trade: Trade, userId: string): Partial<TradeRow> {
     entry_premium: trade.entryPremium,
     exit_premium: trade.exitPremium,
     total_invested: trade.totalInvested,
+    charges: trade.charges,
     plan_entry_price: trade.planEntryPrice,
     plan_exit_price: trade.planExitPrice,
     plan_stop_loss: trade.planStopLoss,
@@ -197,6 +200,7 @@ function fromTradeRow(row: TradeRow): Trade {
     entryPremium: row.entry_premium,
     exitPremium: row.exit_premium,
     totalInvested: row.total_invested,
+    charges: row.charges != null ? Number(row.charges) : 0,
     planEntryPrice: row.plan_entry_price,
     planExitPrice: row.plan_exit_price,
     planStopLoss: row.plan_stop_loss,

@@ -54,6 +54,8 @@ interface PerformanceMetricsOverviewProps {
   winRate: number;
   winningTradesLength: number;
   losingTradesLength: number;
+  grossPnL: number;
+  totalCharges: number;
   netPnL: number;
   profitFactor: number;
   expectancy: number;
@@ -85,6 +87,8 @@ export function PerformanceMetricsOverview({
   winRate,
   winningTradesLength,
   losingTradesLength,
+  grossPnL,
+  totalCharges,
   netPnL,
   profitFactor,
   expectancy,
@@ -120,33 +124,62 @@ export function PerformanceMetricsOverview({
                     "minmax(320px,2fr) 1fr 1fr 1fr",
                 }}
               >
-                {/* Net P&L - Dominant Card with Enhanced Emphasis */}
+                {/* Net P&L - Dominant Card with Gross P&L & Charges Breakdown */}
                 <div
-                  className={`rounded-2xl border shadow-sm p-6 h-full ${
+                  className={`rounded-2xl border shadow-sm p-6 h-full flex flex-col justify-between ${
                     isDark
                       ? "bg-zinc-900 border-zinc-800"
                       : "bg-white border-neutral-200"
                   }`}
                 >
-                  <p
-                    className={`text-xs font-medium mb-3 tracking-wide ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
+                  <div>
+                    <p
+                      className={`text-xs font-medium mb-3 tracking-wide ${isDark ? "text-zinc-400" : "text-neutral-500"}`}
+                    >
+                      Net P&L (After Charges)
+                    </p>
+                    <p
+                      className={`text-4xl font-bold tracking-tight leading-none ${netPnL >= 0 ? (isDark ? "text-green-500" : "text-[#16A34A]") : isDark ? "text-red-500" : "text-[#DC2626]"}`}
+                    >
+                      {netPnL >= 0 ? "+" : "-"}₹
+                      {formatIndianCurrency(Math.abs(netPnL))}
+                    </p>
+                  </div>
+                  <div
+                    className={`mt-4 pt-3 border-t flex items-center justify-between text-xs ${
+                      isDark
+                        ? "border-zinc-800 text-zinc-400"
+                        : "border-neutral-100 text-neutral-500"
+                    }`}
                   >
-                    Net P&L
-                  </p>
-                  <p
-                    className={`text-4xl font-bold tracking-tight leading-none ${netPnL >= 0 ? (isDark ? "text-green-500" : "text-[#16A34A]") : isDark ? "text-red-500" : "text-[#DC2626]"}`}
-                  >
-                    {netPnL >= 0 ? "+" : "-"}₹
-                    {formatIndianCurrency(Math.abs(netPnL))}
-                  </p>
-                  <p
-                    className={`text-[11px] mt-2 ${isDark ? "text-zinc-500" : "text-neutral-500"}`}
-                  >
-                    Across {closedTradesLength}{" "}
-                    {closedTradesLength === 1
-                      ? "trade"
-                      : "trades"}
-                  </p>
+                    <span>
+                      Gross:{" "}
+                      <span
+                        className={`font-semibold ${
+                          grossPnL >= 0
+                            ? isDark
+                              ? "text-zinc-200"
+                              : "text-neutral-800"
+                            : isDark
+                              ? "text-red-400"
+                              : "text-red-600"
+                        }`}
+                      >
+                        {grossPnL >= 0 ? "+" : "-"}₹
+                        {formatIndianCurrency(Math.abs(grossPnL))}
+                      </span>
+                    </span>
+                    <span>
+                      Est. Charges:{" "}
+                      <span
+                        className={`font-semibold ${
+                          isDark ? "text-amber-400" : "text-amber-600"
+                        }`}
+                      >
+                        -₹{formatIndianCurrency(Math.abs(totalCharges))}
+                      </span>
+                    </span>
+                  </div>
                 </div>
 
                 {/* Win Rate */}

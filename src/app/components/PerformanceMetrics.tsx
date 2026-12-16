@@ -307,40 +307,50 @@ export function PerformanceMetrics() {
 
   const bestWorstLabels = getBestWorstLabels();
   
-  // ========================================
+    // ========================================
   // KPI CALCULATIONS (from ALL closed trades - unfiltered)
   // ========================================
   
-  // Win/Loss calculation for KPIs
+  // Win/Loss calculation for KPIs (based on Net P&L after charges)
   const allWinningTrades = allClosedTrades.filter(t => {
-    const pnl = calculatePnL(t);
-    return pnl !== undefined && pnl > 0;
+    const gross = calculatePnL(t);
+    if (gross === undefined) return false;
+    return (gross - (t.charges ?? 0)) > 0;
   });
   
   const allLosingTrades = allClosedTrades.filter(t => {
-    const pnl = calculatePnL(t);
-    return pnl !== undefined && pnl < 0;
+    const gross = calculatePnL(t);
+    if (gross === undefined) return false;
+    return (gross - (t.charges ?? 0)) < 0;
   });
   
-  // Total Profit/Loss for KPIs
-  const allTotalProfit = allWinningTrades.reduce((sum, t) => {
+  // Gross P&L, Charges, and Net P&L for KPIs
+  const allGrossPnL = allClosedTrades.reduce((sum, t) => {
     const pnl = calculatePnL(t);
     return sum + (pnl || 0);
+  }, 0);
+
+  const allTotalCharges = allClosedTrades.reduce((sum, t) => sum + (t.charges ?? 0), 0);
+
+  const allTotalProfit = allWinningTrades.reduce((sum, t) => {
+    const pnl = calculatePnL(t) || 0;
+    return sum + (pnl - (t.charges ?? 0));
   }, 0);
   
   const allTotalLoss = allLosingTrades.reduce((sum, t) => {
-    const pnl = calculatePnL(t);
-    return sum + (pnl || 0);
+    const pnl = calculatePnL(t) || 0;
+    return sum + (pnl - (t.charges ?? 0));
   }, 0);
   
-  const allNetPnL = allTotalProfit + allTotalLoss;
+  const allNetPnL = allGrossPnL - allTotalCharges;
   const allWinRate = allClosedTrades.length > 0 ? (allWinningTrades.length / allClosedTrades.length) * 100 : 0;
   
   // Profit Factor for KPIs
   const allProfitFactor = Math.abs(allTotalLoss) > 0 ? allTotalProfit / Math.abs(allTotalLoss) : allTotalProfit > 0 ? Infinity : 0;
   
-  // Expectancy for KPIs
+  // Expectancy for KPIs (Net per trade)
   const allExpectancy = allClosedTrades.length > 0 ? allNetPnL / allClosedTrades.length : 0;
+
   
   // Calculate Peak P&L, Max Drawdown for KPIs (from all trades)
   const allSortedTrades = [...allClosedTrades].sort((a, b) => {
@@ -565,6 +575,8 @@ export function PerformanceMetrics() {
             winRate={allWinRate}
             winningTradesLength={allWinningTrades.length}
             losingTradesLength={allLosingTrades.length}
+            grossPnL={allGrossPnL}
+            totalCharges={allTotalCharges}
             netPnL={allNetPnL}
             profitFactor={allProfitFactor}
             expectancy={allExpectancy}
@@ -576,6 +588,7 @@ export function PerformanceMetrics() {
             selectedPhases={selectedPhases}
             onPhaseSelectionChange={setSelectedPhases}
           />
+
         </div>
       </div>
     </div>

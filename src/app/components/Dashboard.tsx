@@ -128,20 +128,37 @@ export function Dashboard() {
   );
 
   const allPnL = useMemo(
-    () => closedTrades.map(t => ({ pnl: calculatePnL(t) ?? 0, date: t.exitDate || t.timestamp })),
+    () =>
+      closedTrades.map(t => {
+        const gross = calculatePnL(t) ?? 0;
+        const charges = t.charges ?? 0;
+        return {
+          gross,
+          charges,
+          pnl: gross - charges,
+          date: t.exitDate || t.timestamp,
+        };
+      }),
     [closedTrades]
   );
 
+  const totalGrossPnL = useMemo(() => allPnL.reduce((s, t) => s + t.gross, 0), [allPnL]);
+  const totalCharges = useMemo(() => allPnL.reduce((s, t) => s + t.charges, 0), [allPnL]);
   const totalPnL = useMemo(() => allPnL.reduce((s, t) => s + t.pnl, 0), [allPnL]);
 
   const monthPnL = useMemo(() =>
     allPnL.filter(t => t.date && new Date(t.date) >= monthStart).reduce((s, t) => s + t.pnl, 0),
     [allPnL, monthStart]
   );
+  const monthCharges = useMemo(() =>
+    allPnL.filter(t => t.date && new Date(t.date) >= monthStart).reduce((s, t) => s + t.charges, 0),
+    [allPnL, monthStart]
+  );
 
-  const wins = closedTrades.filter(t => (calculatePnL(t) ?? 0) > 0).length;
+  const wins = closedTrades.filter(t => ((calculatePnL(t) ?? 0) - (t.charges ?? 0)) > 0).length;
   const winRate = closedTrades.length > 0 ? (wins / closedTrades.length) * 100 : 0;
   const avgPnL = closedTrades.length > 0 ? totalPnL / closedTrades.length : 0;
+
 
   const streak = useMemo(() => {
     const sorted = [...closedTrades].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -292,16 +309,16 @@ export function Dashboard() {
       {/* KPI row */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-10">
         <KpiCard
-          label="Total P&L"
+          label="Net P&L"
           value={`₹ ${formatINR(totalPnL)}`}
-          sub="All time"
+          sub={`Gross ₹${formatINR(totalGrossPnL)} · Charges ₹${formatINR(totalCharges)}`}
           positive={totalPnL >= 0}
           isDark={isDark}
         />
         <KpiCard
-          label="This Month"
+          label="This Month (Net)"
           value={`₹ ${formatINR(monthPnL)}`}
-          sub={format(today, "MMMM yyyy")}
+          sub={`${format(today, "MMMM")} · Charges ₹${formatINR(monthCharges)}`}
           positive={monthPnL >= 0}
           isDark={isDark}
         />
