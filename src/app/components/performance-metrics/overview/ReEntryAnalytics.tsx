@@ -62,16 +62,21 @@ export function ReEntryAnalytics({ trades, isDark, formatIndianCurrency }: ReEnt
   };
 
   const formatDuration = (minutes: number): string => {
-    if (minutes < 60) return `${minutes}m`;
+    if (minutes < 1) return '<1m';
+    if (minutes < 60) return `${Math.round(minutes)}m`;
     const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
+    const mins = Math.round(minutes % 60);
     return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
   };
+
 
   // Analyze re-entry patterns across time buckets
   const reEntryData = useMemo(() => {
     const buckets = [
-      { label: '<5m', min: 0, max: 5 },
+      { label: '<1m', min: 0, max: 1 },
+      { label: '1-2m', min: 1, max: 2 },
+      { label: '2-3m', min: 2, max: 3 },
+      { label: '3-5m', min: 3, max: 5 },
       { label: '5-10m', min: 5, max: 10 },
       { label: '10-15m', min: 10, max: 15 },
       { label: '15-30m', min: 15, max: 30 },
@@ -81,6 +86,7 @@ export function ReEntryAnalytics({ trades, isDark, formatIndianCurrency }: ReEnt
       { label: '2-3h', min: 120, max: 180 },
       { label: '3h+', min: 180, max: Infinity },
     ];
+
 
     return buckets.map(bucket => {
       const bucketTrades: any[] = [];
@@ -404,8 +410,9 @@ export function ReEntryAnalytics({ trades, isDark, formatIndianCurrency }: ReEnt
                         )}
                       </td>
 
-                      <td className={`py-2.5 px-3 text-right tabular-nums ${item.totalPnL >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                        {formatIndianCurrency(item.totalPnL)}
+                      <td className={`py-2.5 px-3 text-right tabular-nums font-semibold ${item.totalPnL >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                        ₹{formatIndianCurrency(Math.abs(item.totalPnL))}
+                        {item.totalPnL < 0 && <span className="text-red-500 ml-1">−</span>}
                       </td>
 
                       <td className={`py-2.5 px-3 text-right tabular-nums ${isDark ? 'text-zinc-300' : 'text-neutral-700'} relative`}>
@@ -470,8 +477,8 @@ export function ReEntryAnalytics({ trades, isDark, formatIndianCurrency }: ReEnt
 
                       <td className={`py-2.5 px-3 text-right tabular-nums ${isDark ? 'text-zinc-300' : 'text-neutral-700'} relative`}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <span>{item.avgHoldDuration > 0 ? formatDuration(item.avgHoldDuration) : '—'}</span>
-                          {item.avgHoldDuration > 0 && (
+                          <span>{item.avgHoldDuration >= 0 ? formatDuration(item.avgHoldDuration) : '—'}</span>
+                          {item.avgHoldDuration >= 0 && (
                             <button
                               onClick={() => toggleMetric(item.bucket, 'avgHoldTime')}
                               className={`p-0.5 rounded border transition-all ${
