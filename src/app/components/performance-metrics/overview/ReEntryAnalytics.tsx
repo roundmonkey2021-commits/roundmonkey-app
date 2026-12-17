@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '../../ui/card';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { calculatePnL, calculatePointsCaptured } from '../../../utils/tradeCalculations';
+
 
 interface ReEntryAnalyticsProps {
   trades: any[];
@@ -108,9 +110,9 @@ export function ReEntryAnalytics({ trades, isDark, formatIndianCurrency }: ReEnt
         if (reEntryTime >= bucket.min && reEntryTime < bucket.max) {
           bucketTrades.push(trade);
 
-          const pnl = trade.pnl || 0;
-          const points = trade.points || 0;
-          const lotSize = trade.lotSize || 0;
+          const pnl = calculatePnL(trade) || 0;
+          const points = calculatePointsCaptured(trade) || 0;
+          const lotSize = trade.lotSize || 1;
           const isWin = pnl > 0;
 
           totalPnL += pnl;
@@ -129,11 +131,13 @@ export function ReEntryAnalytics({ trades, isDark, formatIndianCurrency }: ReEnt
             totalLossLotSize += lotSize;
           }
 
-          // Calculate hold time
-          if (trade.exitTime) {
-            const entry = new Date(trade.timestamp).getTime();
-            const exit = new Date(trade.exitTime).getTime();
-            const holdMinutes = Math.floor((exit - entry) / (1000 * 60));
+          // Calculate hold time properly using date + time
+          if (trade.entryTime && trade.exitTime) {
+            const entry = new Date(`${trade.timestamp.split('T')[0]}T${trade.entryTime}`).getTime();
+            const exit = trade.exitDate
+              ? new Date(`${trade.exitDate}T${trade.exitTime}`).getTime()
+              : new Date(`${trade.timestamp.split('T')[0]}T${trade.exitTime}`).getTime();
+            const holdMinutes = (exit - entry) / (1000 * 60);
             if (holdMinutes >= 0) {
               totalHoldTime += holdMinutes;
               if (isWin) {
@@ -144,23 +148,30 @@ export function ReEntryAnalytics({ trades, isDark, formatIndianCurrency }: ReEnt
             }
           }
 
-          // Find the previous trade to determine if it was a win or loss
-          const currentDate = new Date(trade.timestamp).toDateString();
-          const currentTime = new Date(trade.timestamp).getTime();
+          // Find the previous trade using proper entry/exit timestamps
+          const currentEntry = new Date(`${trade.timestamp.split('T')[0]}T${trade.entryTime}`);
+          const currentDate = currentEntry.toDateString();
           const previousTrades = trades.filter(t => {
-            const tradeDate = new Date(t.timestamp).toDateString();
-            const tradeTime = new Date(t.timestamp).getTime();
-            return tradeDate === currentDate && tradeTime < currentTime && t.exitTime;
+            if (!t.exitTime) return false;
+            const exitDt = t.exitDate
+              ? new Date(`${t.exitDate}T${t.exitTime}`)
+              : new Date(`${t.timestamp.split('T')[0]}T${t.exitTime}`);
+            return exitDt.toDateString() === currentDate && exitDt < currentEntry;
           });
 
           if (previousTrades.length > 0) {
             const lastTrade = previousTrades.reduce((latest, t) => {
-              const latestExit = new Date(latest.exitTime).getTime();
-              const currentExit = new Date(t.exitTime).getTime();
+              const latestExit = latest.exitDate
+                ? new Date(`${latest.exitDate}T${latest.exitTime}`).getTime()
+                : new Date(`${latest.timestamp.split('T')[0]}T${latest.exitTime}`).getTime();
+              const currentExit = t.exitDate
+                ? new Date(`${t.exitDate}T${t.exitTime}`).getTime()
+                : new Date(`${t.timestamp.split('T')[0]}T${t.exitTime}`).getTime();
               return currentExit > latestExit ? t : latest;
             });
 
-            const prevWasWin = (lastTrade.pnl || 0) > 0;
+            const prevWasWin = (calculatePnL(lastTrade) || 0) > 0;
+
             if (prevWasWin) {
               totalReEntryAfterWin += reEntryTime;
               reEntriesAfterWin++;
