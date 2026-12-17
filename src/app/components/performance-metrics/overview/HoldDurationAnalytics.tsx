@@ -78,21 +78,20 @@ export function HoldDurationAnalytics({ trades, isDark, formatIndianCurrency }: 
     ];
 
     const bucketRanges = {
-      '<1m':,
-      '1-3m':,
-      '3-5m':,
-      '5-10m':,
-      '10-15m':,
-      '15-30m':,
-      '30-45m':,
-      '45m-1h':,
-      '1-2h':,
-      '2-3h':,
-      '3-4h':,
-      '4-5h':,
-      '5h+': [300, Infinity],
+      '<1m': Array.of(0, 1),
+      '1-3m': Array.of(1, 3),
+      '3-5m': Array.of(3, 5),
+      '5-10m': Array.of(5, 10),
+      '10-15m': Array.of(10, 15),
+      '15-30m': Array.of(15, 30),
+      '30-45m': Array.of(30, 45),
+      '45m-1h': Array.of(45, 60),
+      '1-2h': Array.of(60, 120),
+      '2-3h': Array.of(120, 180),
+      '3-4h': Array.of(180, 240),
+      '4-5h': Array.of(240, 300),
+      '5h+': Array.of(300, Infinity),
     };
-
 
 
     const durationGroups = durationBuckets.map(bucket => {
