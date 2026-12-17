@@ -62,7 +62,11 @@ export function HoldDurationAnalytics({ trades, isDark, formatIndianCurrency }: 
 
   const holdDurationData = useMemo(() => {
     const durationBuckets = [
-      '<15m',
+      '<1m',
+      '1-3m',
+      '3-5m',
+      '5-10m',
+      '10-15m',
       '15-30m',
       '30-45m',
       '45m-1h',
@@ -74,16 +78,21 @@ export function HoldDurationAnalytics({ trades, isDark, formatIndianCurrency }: 
     ];
 
     const bucketRanges = {
-      '<15m': [0, 15],
-      '15-30m': [15, 30],
-      '30-45m': [30, 45],
-      '45m-1h': [45, 60],
-      '1-2h': [60, 120],
-      '2-3h': [120, 180],
-      '3-4h': [180, 240],
-      '4-5h': [240, 300],
+      '<1m':,
+      '1-3m':,
+      '3-5m':,
+      '5-10m':,
+      '10-15m':,
+      '15-30m':,
+      '30-45m':,
+      '45m-1h':,
+      '1-2h':,
+      '2-3h':,
+      '3-4h':,
+      '4-5h':,
       '5h+': [300, Infinity],
     };
+
 
     const durationGroups = durationBuckets.map(bucket => {
       const [min, max] = bucketRanges[bucket as keyof typeof bucketRanges];
