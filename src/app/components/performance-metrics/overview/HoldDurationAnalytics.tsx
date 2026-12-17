@@ -77,7 +77,7 @@ export function HoldDurationAnalytics({ trades, isDark, formatIndianCurrency }: 
       '5h+',
     ];
 
-    const bucketRanges: Record<string, [number, number]> = {
+    const bucketRanges = {
       '<1m':,
       '1-3m':,
       '3-5m':,
