@@ -13,10 +13,44 @@ interface SetupDrilldownDrawerProps {
   onClose: () => void;
 }
 
+const getTradeSortTs = (t: any): number => {
+  if (t.timestamp) {
+    const ts = new Date(t.timestamp).getTime();
+    if (!isNaN(ts)) return ts;
+  }
+  const d = t.exitDate || t.entryDate;
+  const tm = t.exitTime || t.entryTime || '00:00';
+  if (d) {
+    const dt = new Date(`${d}T${tm.length === 5 ? `${tm}:00` : tm}`);
+    if (!isNaN(dt.getTime())) return dt.getTime();
+  }
+  return 0;
+};
+
+const formatTradeIST = (t: any): string => {
+  if (t.timestamp) {
+    const dt = new Date(t.timestamp);
+    if (!isNaN(dt.getTime())) {
+      return dt.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+    }
+  }
+  return `${t.entryDate || ''} ${t.entryTime || ''}`.trim();
+};
+
 export function SetupDrilldownDrawer({ setup, trades, isDark, formatIndianCurrency, onClose }: SetupDrilldownDrawerProps) {
   const setupTrades = useMemo(() => {
     if (!setup) return [];
-    return trades.filter(t => normalizeSetupName(t.setup) === setup && calculatePnL(t) !== undefined);
+    return trades
+      .filter(t => normalizeSetupName(t.setup) === setup && calculatePnL(t) !== undefined)
+      .sort((a, b) => getTradeSortTs(a) - getTradeSortTs(b));
   }, [setup, trades]);
 
   const equityCurveData = useMemo(() => {
@@ -186,7 +220,7 @@ export function SetupDrilldownDrawer({ setup, trades, isDark, formatIndianCurren
                 >
                   <div className="flex-1">
                     <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-neutral-600'}`}>
-                      {trade.timestamp} • {trade.symbol}
+                      {formatTradeIST(trade)} • {trade.symbol}
                     </div>
                   </div>
                   <div className={`text-sm font-semibold ${pnl >= 0 ? 'text-green-600' : 'text-red-600'}`}>

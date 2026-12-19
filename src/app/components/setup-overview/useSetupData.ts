@@ -133,13 +133,30 @@ export function useSetupData(trades: Trade[]) {
     // Calculate metrics for each setup
     const metrics: SetupMetrics[] = [];
 
+    const getSortTs = (t: any): number => {
+      if (t.timestamp) {
+        const ts = new Date(t.timestamp).getTime();
+        if (!isNaN(ts)) return ts;
+      }
+      const d = t.exitDate || t.entryDate;
+      const tm = t.exitTime || t.entryTime || '00:00';
+      if (d) {
+        const dt = new Date(`${d}T${tm.length === 5 ? `${tm}:00` : tm}`);
+        if (!isNaN(dt.getTime())) return dt.getTime();
+      }
+      return 0;
+    };
+
     tradesBySetup.forEach((setupTrades, setup) => {
-      // Only include closed trades for calculations
-      const closedTrades = setupTrades.filter(t => calculatePnL(t) !== undefined);
+      // Only include closed trades, sorted chronologically (oldest -> newest)
+      const closedTrades = setupTrades
+        .filter(t => calculatePnL(t) !== undefined)
+        .sort((a, b) => getSortTs(a) - getSortTs(b));
 
       if (closedTrades.length === 0) {
         return;
       }
+
 
       const winningTrades = closedTrades.filter(t => calculatePnL(t)! > 0);
       const losingTrades = closedTrades.filter(t => calculatePnL(t)! < 0);
