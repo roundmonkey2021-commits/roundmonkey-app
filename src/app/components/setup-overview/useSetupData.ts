@@ -216,8 +216,9 @@ export function useSetupData(trades: Trade[]) {
         if (dd > maxDD) maxDD = dd;
       });
 
-      // Last 10 trades PnL
-      const last10 = closedTrades.slice(-10).map(t => calculatePnL(t)!);
+      // Last 10 trades PnL (newest first, matching Recent Trades list)
+      const last10 = closedTrades.slice(-10).reverse().map(t => calculatePnL(t)!);
+
 
       // Trend calculation (based on last 10 vs previous trades)
       let trend: 'up' | 'down' | 'neutral' = 'neutral';

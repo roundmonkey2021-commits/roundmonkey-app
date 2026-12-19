@@ -59,8 +59,8 @@ export function SetupDrilldownDrawer({ setup, trades, isDark, formatIndianCurren
       cumulative += calculatePnL(t)!;
       return {
         trade: idx + 1,
-        equity: cumulative,
-        pnl: calculatePnL(t)!
+        equity: Math.round(cumulative),
+        pnl: Math.round(calculatePnL(t)!)
       };
     });
   }, [setupTrades]);
