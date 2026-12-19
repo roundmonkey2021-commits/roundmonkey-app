@@ -9,7 +9,33 @@ import { calculatePnL } from "../utils/tradeCalculations";
 import { PerformanceMetricsOverview } from "./PerformanceMetricsOverview";
 import { getUniquePhases, filterTradesByPhases } from "../utils/phaseUtils";
 
+// Helper to get full chronological timestamp (including intra-day entry/exit time)
+const getTradeSortTimestamp = (trade: any): number => {
+  const exitDateStr = trade.exitDate || trade.exit_date;
+  const exitTimeStr = trade.exitTime || trade.exit_time;
+  if (exitDateStr && exitTimeStr) {
+    const dt = new Date(`${exitDateStr}T${exitTimeStr.length === 5 ? `${exitTimeStr}:00` : exitTimeStr}`);
+    if (!isNaN(dt.getTime())) return dt.getTime();
+  }
+
+  if (trade.timestamp) {
+    const ts = new Date(trade.timestamp).getTime();
+    if (!isNaN(ts)) return ts;
+  }
+
+  const entryDateStr = trade.entryDate || trade.entry_date;
+  const entryTimeStr = trade.entryTime || trade.entry_time;
+  if (entryDateStr && entryTimeStr) {
+    const dt = new Date(`${entryDateStr}T${entryTimeStr.length === 5 ? `${entryTimeStr}:00` : entryTimeStr}`);
+    if (!isNaN(dt.getTime())) return dt.getTime();
+  }
+
+  const fallback = exitDateStr ? new Date(exitDateStr).getTime() : new Date(entryDateStr).getTime();
+  return isNaN(fallback) ? 0 : fallback;
+};
+
 export function PerformanceMetrics() {
+
   // Performance metrics with financial statistics and charts
   const { theme } = useTheme();
   const { user, loading, isReady } = useAuth();
@@ -104,12 +130,11 @@ export function PerformanceMetrics() {
   // Calculate equity stats for the card header
   const calculateEquityStats = () => {
     if (equityPnlTimeFrame === 'trades') {
-      // Per-trade basis
-      const sortedTrades = [...closedTrades].sort((a, b) => {
-        const dateA = a.exitDate ? new Date(a.exitDate).getTime() : new Date(a.entryDate).getTime();
-        const dateB = b.exitDate ? new Date(b.exitDate).getTime() : new Date(b.entryDate).getTime();
-        return dateA - dateB;
-      });
+        // Per-trade basis
+      const sortedTrades = [...closedTrades].sort(
+        (a, b) => getTradeSortTimestamp(a) - getTradeSortTimestamp(b)
+      );
+
 
       let cumulativePnL = 0;
       let maxEquity = 0;
@@ -353,11 +378,10 @@ export function PerformanceMetrics() {
 
   
   // Calculate Peak P&L, Max Drawdown for KPIs (from all trades)
-  const allSortedTrades = [...allClosedTrades].sort((a, b) => {
-    const dateA = a.exitDate ? new Date(a.exitDate).getTime() : new Date(a.entryDate).getTime();
-    const dateB = b.exitDate ? new Date(b.exitDate).getTime() : new Date(b.entryDate).getTime();
-    return dateA - dateB;
-  });
+  // Calculate Peak P&L, Max Drawdown for KPIs (from all trades, sorted chronologically with time)
+  const allSortedTrades = [...allClosedTrades].sort(
+    (a, b) => getTradeSortTimestamp(a) - getTradeSortTimestamp(b)
+  );
 
   let allCumulativePnL = 0;
   let allPeakPnL = 0;
@@ -367,12 +391,9 @@ export function PerformanceMetrics() {
   let allCurrentDrawdown = 0;
 
   allSortedTrades.forEach(trade => {
-    const lotSize = trade.lotSize || 1;
-    const lotUnitSize = trade.lotUnitSize || 1;
-    const pointsPerLot = trade.action === 'buy' 
-      ? (trade.exitPremium! - trade.entryPremium)
-      : (trade.entryPremium - trade.exitPremium!);
-    const pnl = pointsPerLot * lotSize * lotUnitSize;
+    const gross = calculatePnL(trade) || 0;
+    const pnl = gross - (trade.charges ?? 0);
+
     
     allCumulativePnL += pnl;
     
@@ -440,11 +461,11 @@ export function PerformanceMetrics() {
   const winLossRatio = Math.abs(avgLoss) > 0 ? avgProfit / Math.abs(avgLoss) : avgProfit > 0 ? Infinity : 0;
 
   // Calculate Peak P&L, Max Drawdown, and Lowest Point
-  const sortedTrades = [...closedTrades].sort((a, b) => {
-    const dateA = a.exitDate ? new Date(a.exitDate).getTime() : new Date(a.entryDate).getTime();
-    const dateB = b.exitDate ? new Date(b.exitDate).getTime() : new Date(b.entryDate).getTime();
-    return dateA - dateB;
-  });
+  // Calculate Peak P&L, Max Drawdown, and Lowest Point
+  const sortedTrades = [...closedTrades].sort(
+    (a, b) => getTradeSortTimestamp(a) - getTradeSortTimestamp(b)
+  );
+
 
   let cumulativePnL = 0;
   let peakPnL = 0;
