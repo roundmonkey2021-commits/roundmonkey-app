@@ -487,8 +487,15 @@ export function TradeHistory() {
     tradeNumberMap.set(trade.id, index + 1);
   });
 
+  // Helper function to get phase details
+  const getPhaseDetails = (phaseId: string | undefined) => {
+    if (!phaseId || !phases) return null;
+    return phases.find((p) => p.id === phaseId);
+  };
+
   // Helper to extract display/sortable values for any column
   const getColVal = (trade: Trade, key: ColKey): string | number | null => {
+
     switch (key) {
       case "no":
         return tradeNumberMap.get(trade.id) || 0;
@@ -699,12 +706,6 @@ export function TradeHistory() {
   const collapseAll = () => {
     setExpandedSymbols({});
     setExpandedTrades({});
-  };
-
-  // Helper function to get phase details
-  const getPhaseDetails = (phaseId: string | undefined) => {
-    if (!phaseId || !phases) return null;
-    return phases.find((p) => p.id === phaseId);
   };
 
   // Clear all trades
