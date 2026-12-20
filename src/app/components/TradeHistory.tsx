@@ -154,6 +154,7 @@ export function TradeHistory() {
     | "no"
     | "date"
     | "entryTime"
+    | "exitTime"
     | "setup"
     | "assetClass"
     | "instrument"
@@ -503,6 +504,8 @@ export function TradeHistory() {
         return formatDate(trade.timestamp);
       case "entryTime":
         return trade.entryTime || "(Blanks)";
+      case "exitTime":
+        return trade.exitTime || "(Blanks)";
       case "setup":
         return trade.setup?.trim() || "(Blanks)";
       case "assetClass":
@@ -543,6 +546,7 @@ export function TradeHistory() {
     const keys: ColKey[] = [
       "date",
       "entryTime",
+      "exitTime",
       "setup",
       "assetClass",
       "instrument",
@@ -1363,8 +1367,8 @@ export function TradeHistory() {
         }`}
       >
         {/* Main row with horizontal scroll */}
-        <div
-          className={`min-w-[1620px] grid grid-cols-[50px_100px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 items-center transition-colors ${
+           <div
+          className={`min-w-[1700px] grid grid-cols-[50px_100px_80px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 items-center transition-colors ${
             isDark
               ? "hover:bg-zinc-800/40"
               : "hover:bg-neutral-50"
@@ -1383,8 +1387,14 @@ export function TradeHistory() {
           >
             {trade.entryTime || "—"}
           </div>
+          <div
+            className={`font-mono text-sm ${isDark ? "text-zinc-300" : "text-neutral-700"}`}
+          >
+            {trade.exitTime || "—"}
+          </div>
           <div className="truncate">
             {trade.setup ? (
+
               <Badge
                 variant="outline"
                 onClick={(e) => {
@@ -2789,10 +2799,11 @@ export function TradeHistory() {
                     }`}
                     style={{ scrollbarWidth: "thin" }}
                   >
-                    <div className="min-w-[1620px]">
-                       {/* Column headers */}
+                    <div className="min-w-[1700px]">
+                      {/* Column headers */}
                       <div
-                        className={`sticky top-0 z-20 grid grid-cols-[50px_100px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 border-b ${
+                        className={`sticky top-0 z-20 grid grid-cols-[50px_100px_80px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 border-b ${
+
                           isDark
                             ? "bg-zinc-950 border-zinc-800"
                             : "bg-neutral-50 border-neutral-200"
@@ -2801,6 +2812,7 @@ export function TradeHistory() {
                         <ExcelHeaderCell colKey="no" label="No" />
                         <ExcelHeaderCell colKey="date" label="Date" />
                         <ExcelHeaderCell colKey="entryTime" label="Entry Time" />
+                        <ExcelHeaderCell colKey="exitTime" label="Exit Time" />
                         <ExcelHeaderCell colKey="setup" label="Setup" />
                         <ExcelHeaderCell colKey="assetClass" label="Asset Class" />
                         <ExcelHeaderCell colKey="instrument" label="Instrument" />
