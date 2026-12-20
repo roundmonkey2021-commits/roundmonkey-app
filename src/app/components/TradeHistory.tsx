@@ -1913,139 +1913,99 @@ export function TradeHistory() {
       }`}
     >
       {/* Header */}
-      <div className={`max-w-[1500px] mx-auto px-4 py-8 ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}>
-        <div className="mb-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h1
-                className={`text-3xl font-bold tracking-tight ${
-                  isDark ? "text-zinc-100" : "text-neutral-900"
-                }`}
-              >
-                Trade History
-              </h1>
-              <p
-                className={`text-sm mt-1 ${
-                  isDark ? "text-zinc-400" : "text-neutral-500"
-                }`}
-              >
-                View and manage your trading journal
-              </p>
-            </div>
-
-            <Link to="/journal">
-              <Button
-                className={`px-4 py-2 rounded-xl font-medium transition-colors ${
-                  isDark
-                    ? "bg-zinc-100 text-black hover:bg-white"
-                    : "bg-black text-white hover:bg-neutral-800"
-                }`}
-              >
-                Add New Trade
-              </Button>
-            </Link>
+      <div className={`max-w-[1500px] mx-auto px-4 pt-4 pb-3 ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <h1
+              className={`text-xl font-bold tracking-tight ${
+                isDark ? "text-zinc-100" : "text-neutral-900"
+              }`}
+            >
+              Trade History
+            </h1>
+            <span
+              className={`text-xs ${
+                isDark ? "text-zinc-400" : "text-neutral-500"
+              }`}
+            >
+              View and manage your trading journal
+            </span>
           </div>
+
+          <Link to="/journal">
+            <Button
+              size="sm"
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                isDark
+                  ? "bg-zinc-100 text-black hover:bg-white"
+                  : "bg-black text-white hover:bg-neutral-800"
+              }`}
+            >
+              Add New Trade
+            </Button>
+          </Link>
         </div>
 
-        {/* Summary Stats */}
-        {/* Summary Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+        {/* Compact Summary Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-3">
           <div
-            className={`rounded-2xl p-5 border shadow-sm ${
+            className={`rounded-xl px-4 py-2.5 border flex items-center justify-between ${
               isDark
                 ? "bg-zinc-900 border-zinc-800"
                 : "bg-white border-neutral-200"
             }`}
           >
-            <div
-              className={`text-xs font-medium mb-2 ${
-                isDark ? "text-zinc-400" : "text-neutral-600"
-              }`}
-            >
+            <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
               Total Trades
-            </div>
-
-            <div
-              className={`text-3xl font-bold ${
-                isDark ? "text-zinc-100" : "text-neutral-900"
-              }`}
-            >
-              {trades.length}
-            </div>
+            </span>
+            <span className={`text-lg font-bold ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
+              {filteredTrades.length}
+            </span>
           </div>
 
           <div
-            className={`rounded-2xl p-5 border shadow-sm ${
+            className={`rounded-xl px-4 py-2.5 border flex items-center justify-between ${
               isDark
                 ? "bg-zinc-900 border-zinc-800"
                 : "bg-white border-neutral-200"
             }`}
           >
-            <div
-              className={`text-xs font-medium mb-2 ${
-                isDark ? "text-zinc-400" : "text-neutral-600"
-              }`}
-            >
+            <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
               Closed Trades
-            </div>
-
-            <div
-              className={`text-3xl font-bold ${
-                isDark ? "text-zinc-100" : "text-neutral-900"
-              }`}
-            >
+            </span>
+            <span className={`text-lg font-bold ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
               {closedTrades}
-            </div>
+            </span>
           </div>
 
           <div
-            className={`rounded-2xl p-5 border shadow-sm ${
+            className={`rounded-xl px-4 py-2.5 border flex items-center justify-between ${
               isDark
                 ? "bg-zinc-900 border-zinc-800"
                 : "bg-white border-neutral-200"
             }`}
           >
-            <div
-              className={`text-xs font-medium mb-2 ${
-                isDark ? "text-zinc-400" : "text-neutral-600"
-              }`}
-            >
+            <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
               Open Trades
-            </div>
-
-            <div
-              className={`text-3xl font-bold ${
-                isDark ? "text-zinc-100" : "text-neutral-900"
-              }`}
-            >
+            </span>
+            <span className={`text-lg font-bold ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
               {openTrades}
-            </div>
+            </span>
           </div>
 
           <div
-            className={`rounded-2xl p-5 border shadow-sm ${
+            className={`rounded-xl px-4 py-2.5 border flex items-center justify-between ${
               isDark
                 ? "bg-zinc-900 border-zinc-800"
                 : "bg-white border-neutral-200"
             }`}
           >
-            <div
-              className={`text-xs font-medium mb-2 ${
-                isDark ? "text-zinc-400" : "text-neutral-600"
-              }`}
-            >
+            <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
               Total P&L
-            </div>
-
-            <div
-              className={`text-3xl font-bold ${
-                totalPnL >= 0
-                  ? "text-green-600"
-                  : "text-red-600"
-              }`}
-            >
+            </span>
+            <span className={`text-lg font-bold ${totalPnL >= 0 ? "text-green-600" : "text-red-600"}`}>
               {formatCurrency(totalPnL)}
-            </div>
+            </span>
           </div>
         </div>
 
@@ -2104,7 +2064,7 @@ export function TradeHistory() {
 
         {/* Filter & Navigation Bar */}
         <div
-          className={`mt-5 p-4 rounded-2xl border flex flex-wrap items-center gap-3 ${
+          className={`mt-2.5 p-2.5 rounded-xl border flex flex-wrap items-center gap-2.5 ${
             isDark
               ? "bg-zinc-900 border-zinc-800"
               : "bg-white border-neutral-200"
