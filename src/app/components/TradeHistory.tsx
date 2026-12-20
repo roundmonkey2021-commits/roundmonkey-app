@@ -18,6 +18,8 @@ import {
   ZoomIn,
   ZoomOut,
   X as XIcon,
+  Search,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -77,17 +79,96 @@ export function TradeHistory() {
     [allTrades],
   );
 
-  // Calculate total pages
-  const totalPages = Math.ceil(trades.length / TRADES_PER_PAGE);
+  // Filter states
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
+  const [setupFilter, setSetupFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "win" | "loss" | "open">("all");
+  const [optionTypeFilter, setOptionTypeFilter] = useState<"all" | "call" | "put">("all");
+  const [phaseFilter, setPhaseFilter] = useState<string>("all");
 
-  // Reset to page 1 if current page is out of bounds (happens after deleting trades)
+  // Extract unique setups from trades
+  const uniqueSetups = useMemo(() => {
+    const setups = new Set<string>();
+    trades.forEach((t) => {
+      if (t.setup?.trim()) setups.add(t.setup.trim());
+    });
+    return Array.from(setups).sort();
+  }, [trades]);
+
+  // Apply all active filters
+  const filteredTrades = useMemo(() => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(startOfToday);
+    startOfWeek.setDate(startOfToday.getDate() - startOfToday.getDay());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    return trades.filter((t) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesSearch =
+          String(t.strikePrice).includes(q) ||
+          (t.setup || "").toLowerCase().includes(q) ||
+          (t.notes || "").toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+      }
+      if (dateFilter !== "all" && t.timestamp) {
+        const tradeDate = new Date(t.timestamp);
+        if (dateFilter === "today" && tradeDate < startOfToday) return false;
+        if (dateFilter === "week" && tradeDate < startOfWeek) return false;
+        if (dateFilter === "month" && tradeDate < startOfMonth) return false;
+      }
+      if (setupFilter !== "all") {
+        if (setupFilter === "untagged" && t.setup?.trim()) return false;
+        if (setupFilter !== "untagged" && t.setup?.trim() !== setupFilter) return false;
+      }
+      if (statusFilter !== "all") {
+        const pnl = calculatePnL(t);
+        if (statusFilter === "open" && pnl !== undefined) return false;
+        if (statusFilter === "win" && (pnl === undefined || pnl < 0)) return false;
+        if (statusFilter === "loss" && (pnl === undefined || pnl >= 0)) return false;
+      }
+      if (optionTypeFilter !== "all" && t.optionType?.toLowerCase() !== optionTypeFilter) {
+        return false;
+      }
+      if (phaseFilter !== "all" && t.phase !== phaseFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [trades, searchQuery, dateFilter, setupFilter, statusFilter, optionTypeFilter, phaseFilter]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    dateFilter !== "all" ||
+    setupFilter !== "all" ||
+    statusFilter !== "all" ||
+    optionTypeFilter !== "all" ||
+    phaseFilter !== "all";
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setDateFilter("all");
+    setSetupFilter("all");
+    setStatusFilter("all");
+    setOptionTypeFilter("all");
+    setPhaseFilter("all");
+    setCurrentPage(1);
+  };
+
+  // Calculate total pages
+  const totalPages = Math.ceil(filteredTrades.length / TRADES_PER_PAGE);
+
+  // Reset to page 1 if current page is out of bounds
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
       setCurrentPage(totalPages);
-    } else if (trades.length === 0) {
+    } else if (filteredTrades.length === 0) {
       setCurrentPage(1);
     }
-  }, [trades.length, currentPage, totalPages]);
+  }, [filteredTrades.length, currentPage, totalPages]);
+
 
   // State to track which symbols are expanded
   const [expandedSymbols, setExpandedSymbols] = useState<{
@@ -330,14 +411,14 @@ export function TradeHistory() {
     return "text-neutral-600 bg-neutral-50 border-neutral-200";
   };
 
-  const totalPnL = trades.reduce(
+  const totalPnL = filteredTrades.reduce(
     (sum, trade) => sum + (calculatePnL(trade) || 0),
     0,
   );
-  const closedTrades = trades.filter(
+  const closedTrades = filteredTrades.filter(
     (t) => calculatePnL(t) !== undefined,
   ).length;
-  const openTrades = trades.length - closedTrades;
+  const openTrades = filteredTrades.length - closedTrades;
 
   // Create a mapping from trade ID to trade number (chronological order)
   const tradeNumberMap = new Map<string, number>();
@@ -378,9 +459,10 @@ export function TradeHistory() {
   const endIndex = startIndex + TRADES_PER_PAGE;
   const paginatedTrades = useMemo(
     () =>
-      sortTradesByDateTime(trades).slice(startIndex, endIndex),
-    [trades, sortOrder, currentPage],
+      sortTradesByDateTime(filteredTrades).slice(startIndex, endIndex),
+    [filteredTrades, sortOrder, currentPage],
   );
+
 
   // Group paginated trades by symbol
   const groupedTrades = paginatedTrades.reduce(
@@ -1078,7 +1160,7 @@ export function TradeHistory() {
       }
     };
 
-    const pnl = calculatePnL(trade);
+        const pnl = calculatePnL(trade);
 
     return (
       <div
@@ -1086,119 +1168,9 @@ export function TradeHistory() {
           isDark ? "border-zinc-800" : "border-neutral-100"
         }`}
       >
-        {/* Trading Context Badge */}
-        {(trade.assetClass ||
-          trade.instrument ||
-          phaseDetails ||
-          trade.phase) && (
-          <div
-            className={`px-4 pt-3 pb-2 border-b ${
-              isDark
-                ? "bg-zinc-900 border-zinc-800"
-                : "bg-blue-50/30 border-blue-100"
-            }`}
-          >
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className={`text-xs font-medium ${
-                  isDark ? "text-zinc-200" : "text-blue-900"
-                }`}
-              >
-                📍 Trading Context:
-              </span>
-              <div className="flex items-center gap-1.5 text-xs">
-                {trade.assetClass && (
-                  <>
-                    <span
-                      className={`font-medium ${
-                        isDark
-                          ? "text-zinc-300"
-                          : "text-blue-700"
-                      }`}
-                    >
-                      {trade.assetClass}
-                    </span>
-                    <span
-                      className={`${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-blue-400"
-                      }`}
-                    >
-                      →
-                    </span>
-                  </>
-                )}
-                <span
-                  className={`font-medium ${
-                    isDark ? "text-zinc-100" : "text-blue-700"
-                  }`}
-                >
-                  {trade.symbol}
-                </span>
-                {trade.instrument && (
-                  <>
-                    <span
-                      className={`${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-blue-400"
-                      }`}
-                    >
-                      →
-                    </span>
-                    <span
-                      className={`font-medium ${
-                        isDark
-                          ? "text-zinc-300"
-                          : "text-blue-700"
-                      }`}
-                    >
-                      {trade.instrument}
-                    </span>
-                  </>
-                )}
-                {(phaseDetails || trade.phase) && (
-                  <>
-                    <span
-                      className={`mx-1 ${
-                        isDark
-                          ? "text-zinc-600"
-                          : "text-blue-400"
-                      }`}
-                    >
-                      |
-                    </span>
-                    {phaseDetails ? (
-                      <Badge
-                        variant="outline"
-                        className={`text-xs ${phaseDetails.phaseType === "Paper" ? "bg-amber-50 border-amber-300 text-amber-700" : "bg-emerald-50 border-emerald-300 text-emerald-700"}`}
-                      >
-                        Phase {phaseDetails.phaseNumber} (
-                        {phaseDetails.phaseType})
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className={`text-xs ${
-                          isDark
-                            ? "bg-zinc-700 border-zinc-600 text-zinc-200"
-                            : "bg-neutral-50 border-neutral-300 text-neutral-700"
-                        }`}
-                      >
-                        Phase: {trade.phase}
-                      </Badge>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Main row with horizontal scroll */}
         <div
-          className={`min-w-[1750px] grid grid-cols-[50px_100px_90px_90px_95px_95px_80px_95px_80px_95px_75px_75px_60px_70px_70px_85px_75px_100px_100px] gap-2 py-3 px-4 items-center transition-colors ${
+          className={`min-w-[1620px] grid grid-cols-[50px_100px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 items-center transition-colors ${
             isDark
               ? "hover:bg-zinc-800/40"
               : "hover:bg-neutral-50"
@@ -1216,6 +1188,28 @@ export function TradeHistory() {
             className={`font-mono text-sm ${isDark ? "text-zinc-300" : "text-neutral-700"}`}
           >
             {trade.entryTime || "—"}
+          </div>
+          <div className="truncate">
+            {trade.setup ? (
+              <Badge
+                variant="outline"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSetupFilter(trade.setup!);
+                  setCurrentPage(1);
+                }}
+                title={trade.setup}
+                className={`text-xs cursor-pointer truncate max-w-[130px] ${
+                  isDark
+                    ? "bg-zinc-800 border-zinc-700 text-zinc-200 hover:bg-zinc-700"
+                    : "bg-neutral-100 border-neutral-300 text-neutral-800 hover:bg-neutral-200"
+                }`}
+              >
+                {trade.setup}
+              </Badge>
+            ) : (
+              <span className="text-xs text-neutral-400">—</span>
+            )}
           </div>
 
           {/* Asset Class, Instrument, Phase Type */}
@@ -1289,14 +1283,14 @@ export function TradeHistory() {
             {formatDuration(duration)}
           </div>
           <div
-            className={`text-sm font-medium ${isDark ? "text-zinc-100" : "text-neutral-900"}`}
+            className={`text-sm font-medium whitespace-nowrap ${isDark ? "text-zinc-100" : "text-neutral-900"}`}
           >
             {premiumCaptured !== null
               ? `${premiumCaptured >= 0 ? "+" : ""}${premiumCaptured.toFixed(2)} pts`
               : "—"}
           </div>
           <div
-            className={`text-sm font-semibold ${pnl === undefined ? "text-neutral-400" : pnl >= 0 ? "text-green-600" : "text-red-600"}`}
+            className={`text-sm font-semibold whitespace-nowrap ${pnl === undefined ? "text-neutral-400" : pnl >= 0 ? "text-green-600" : "text-red-600"}`}
           >
             {pnl !== undefined
               ? `${pnl >= 0 ? "+" : ""}${formatCurrency(pnl)}`
@@ -1347,6 +1341,7 @@ export function TradeHistory() {
             </Button>
           </div>
         </div>
+
 
         {/* Expanded details */}
         {isExpanded && (
@@ -2106,10 +2101,164 @@ export function TradeHistory() {
             {isClearing ? "Deleting..." : "Clear All Trades"}
           </Button>
         </div>
+
+        {/* Filter & Navigation Bar */}
+        <div
+          className={`mt-5 p-4 rounded-2xl border flex flex-wrap items-center gap-3 ${
+            isDark
+              ? "bg-zinc-900 border-zinc-800"
+              : "bg-white border-neutral-200"
+          }`}
+        >
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search strike, setup, notes..."
+              className={`w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border outline-none transition-colors ${
+                isDark
+                  ? "bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-600"
+                  : "bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400"
+              }`}
+            />
+          </div>
+
+          {/* Date Quick Presets */}
+          <div
+            className={`flex items-center rounded-lg p-1 border ${
+              isDark
+                ? "bg-zinc-950 border-zinc-800"
+                : "bg-neutral-100 border-neutral-200"
+            }`}
+          >
+            {(["all", "today", "week", "month"] as const).map((preset) => (
+              <button
+                key={preset}
+                onClick={() => {
+                  setDateFilter(preset);
+                  setCurrentPage(1);
+                }}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md capitalize transition-colors cursor-pointer ${
+                  dateFilter === preset
+                    ? isDark
+                      ? "bg-zinc-800 text-white"
+                      : "bg-white text-neutral-900 shadow-xs"
+                    : isDark
+                      ? "text-zinc-400 hover:text-zinc-200"
+                      : "text-neutral-600 hover:text-neutral-900"
+                }`}
+              >
+                {preset === "all" ? "All Time" : preset}
+              </button>
+            ))}
+          </div>
+
+          {/* Setup Dropdown */}
+          <select
+            value={setupFilter}
+            onChange={(e) => {
+              setSetupFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg border outline-none cursor-pointer ${
+              isDark
+                ? "bg-zinc-950 border-zinc-800 text-zinc-200"
+                : "bg-neutral-50 border-neutral-200 text-neutral-700"
+            }`}
+          >
+            <option value="all">All Setups</option>
+            <option value="untagged">Untagged Setup</option>
+            {uniqueSetups.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+
+          {/* Status Dropdown */}
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as any);
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg border outline-none cursor-pointer ${
+              isDark
+                ? "bg-zinc-950 border-zinc-800 text-zinc-200"
+                : "bg-neutral-50 border-neutral-200 text-neutral-700"
+            }`}
+          >
+            <option value="all">All Outcomes</option>
+            <option value="win">Wins Only</option>
+            <option value="loss">Losses Only</option>
+            <option value="open">Open Trades</option>
+          </select>
+
+          {/* Option Type Dropdown */}
+          <select
+            value={optionTypeFilter}
+            onChange={(e) => {
+              setOptionTypeFilter(e.target.value as any);
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg border outline-none cursor-pointer ${
+              isDark
+                ? "bg-zinc-950 border-zinc-800 text-zinc-200"
+                : "bg-neutral-50 border-neutral-200 text-neutral-700"
+            }`}
+          >
+            <option value="all">CE & PE</option>
+            <option value="call">CALL (CE)</option>
+            <option value="put">PUT (PE)</option>
+          </select>
+
+          {/* Phase Dropdown */}
+          {phases && phases.length > 0 && (
+            <select
+              value={phaseFilter}
+              onChange={(e) => {
+                setPhaseFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg border outline-none cursor-pointer ${
+                isDark
+                  ? "bg-zinc-950 border-zinc-800 text-zinc-200"
+                  : "bg-neutral-50 border-neutral-200 text-neutral-700"
+              }`}
+            >
+              <option value="all">All Phases</option>
+              {phases.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Phase {p.phaseNumber} ({p.phaseType})
+                </option>
+              ))}
+            </select>
+          )}
+
+          {/* Reset Button */}
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-8 px-2.5 text-xs text-red-500 hover:text-red-600"
+            >
+              <RotateCcw className="size-3.5 mr-1" />
+              Reset ({filteredTrades.length}/{trades.length})
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Trades List */}
-      {trades.length === 0 ? (
+      {filteredTrades.length === 0 ? (
+
         <div className={`text-center py-12 rounded-lg border ${isDark ? "bg-zinc-900 border-zinc-800" : "bg-neutral-50 border-neutral-200"}`}>
           <p className={`text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
             No trades found. Start by adding your first trade!
@@ -2203,10 +2352,10 @@ export function TradeHistory() {
                     }`}
                     style={{ scrollbarWidth: "thin" }}
                   >
-                    <div className="min-w-[1750px]">
+                    <div className="min-w-[1620px]">
                       {/* Column headers */}
                       <div
-                        className={`sticky top-0 z-10 grid grid-cols-[50px_100px_90px_90px_95px_95px_80px_95px_80px_95px_75px_75px_60px_70px_70px_85px_75px_100px_100px] gap-2 py-3 px-4 border-b ${
+                        className={`sticky top-0 z-10 grid grid-cols-[50px_100px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 border-b ${
                           isDark
                             ? "bg-zinc-950 border-zinc-800"
                             : "bg-neutral-50 border-neutral-200"
@@ -2240,6 +2389,16 @@ export function TradeHistory() {
                         >
                           Entry Time
                         </div>
+                        <div
+                          className={`text-xs font-medium ${
+                            isDark
+                              ? "text-zinc-400"
+                              : "text-neutral-600"
+                          }`}
+                        >
+                          Setup
+                        </div>
+
                         <div
                           className={`text-xs font-medium ${
                             isDark
@@ -2381,7 +2540,7 @@ export function TradeHistory() {
       )}
 
       {/* Pagination Controls */}
-      {trades.length > TRADES_PER_PAGE && (
+      {filteredTrades.length > TRADES_PER_PAGE && (
         <div
           className={`mt-6 flex items-center justify-between rounded-2xl p-4 border ${
             isDark
@@ -2395,9 +2554,10 @@ export function TradeHistory() {
             }`}
           >
             Showing {startIndex + 1} -{" "}
-            {Math.min(endIndex, trades.length)} of{" "}
-            {trades.length} trades
+            {Math.min(endIndex, filteredTrades.length)} of{" "}
+            {filteredTrades.length} trades
           </div>
+
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
