@@ -44,8 +44,8 @@ export function TradeHistory() {
     loadTrades,
     deleteTrade,
     bulkAddTrades,
-    bulkDeleteAllTrades,
   } = useTrades();
+
   const { settings } = useSettings();
   const { phases, loadPhases } = useTradingPhases();
   const { theme } = useTheme();
@@ -239,8 +239,7 @@ export function TradeHistory() {
   );
   // State for operation loading states
   const [isImporting, setIsImporting] = useState(false);
-  const [isClearing, setIsClearing] = useState(false);
-
+  
   // Reset zoom when lightbox image changes
   useEffect(() => { setLbZoom(1); setLbPan({ x: 0, y: 0 }); }, [lightbox?.index]);
 
@@ -710,31 +709,6 @@ export function TradeHistory() {
   const collapseAll = () => {
     setExpandedSymbols({});
     setExpandedTrades({});
-  };
-
-  // Clear all trades
-  const handleClearAllTrades = async () => {
-    if (isClearing) return;
-
-    if (
-      confirm(
-        "This will permanently delete all trades from your journal. This action cannot be undone. Continue?",
-      )
-    ) {
-      setIsClearing(true);
-      try {
-        // Bulk delete all trades in a single database operation
-        await bulkDeleteAllTrades();
-
-        alert("✅ All trades have been deleted.");
-        await loadTrades();
-      } catch (error) {
-        console.error("Error clearing trades:", error);
-        alert("❌ Error deleting trades. Please try again.");
-      } finally {
-        setIsClearing(false);
-      }
-    }
   };
 
   // Export to CSV - ONLY RAW INPUT FIELDS (No calculated values)
@@ -2534,17 +2508,7 @@ export function TradeHistory() {
           >
             <ChevronUp className="size-4 mr-2" />
             Collapse All
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleClearAllTrades}
-            disabled={isClearing}
-            className="text-red-600 hover:text-red-700 hover:bg-red-50 ml-auto"
-          >
-            <Trash2 className="size-4 mr-2" />
-            {isClearing ? "Deleting..." : "Clear All Trades"}
-          </Button>
+
         </div>
 
         {/* Filter & Navigation Bar */}
