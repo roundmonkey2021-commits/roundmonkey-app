@@ -2508,8 +2508,9 @@ export function TradeHistory() {
           >
             <ChevronUp className="size-4 mr-2" />
             Collapse All
-
+          </Button>
         </div>
+
 
         {/* Filter & Navigation Bar */}
         <div
