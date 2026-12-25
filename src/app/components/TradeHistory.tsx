@@ -42,6 +42,7 @@ export function TradeHistory() {
   const {
     trades: allTrades,
     loadTrades,
+    updateTrade,
     deleteTrade,
     bulkAddTrades,
   } = useTrades();
@@ -210,8 +211,6 @@ export function TradeHistory() {
     setCurrentPage(1);
   };
 
-
-
   // State to track which symbols are expanded
   const [expandedSymbols, setExpandedSymbols] = useState<{
     [key: string]: boolean;
@@ -239,7 +238,7 @@ export function TradeHistory() {
   );
   // State for operation loading states
   const [isImporting, setIsImporting] = useState(false);
-  
+
   // Reset zoom when lightbox image changes
   useEffect(() => { setLbZoom(1); setLbPan({ x: 0, y: 0 }); }, [lightbox?.index]);
 
@@ -263,12 +262,10 @@ export function TradeHistory() {
     if (!sortOrder) return tradesToSort;
 
     return [...tradesToSort].sort((a, b) => {
-      // Create comparable datetime strings
       const getDateTime = (trade: Trade) => {
         const dateStr = trade.timestamp || trade.day || "";
         const timeStr = trade.entryTime || "00:00";
 
-        // Convert time to 24-hour format if needed
         const convertTo24Hour = (time: string): string => {
           if (time.includes("AM") || time.includes("PM")) {
             const [timeStr, period] = time.split(" ");
@@ -305,11 +302,11 @@ export function TradeHistory() {
   // Toggle sort order
   const toggleSort = () => {
     if (sortOrder === null) {
-      setSortOrder("desc"); // First click: newest first
+      setSortOrder("desc");
     } else if (sortOrder === "desc") {
-      setSortOrder("asc"); // Second click: oldest first
+      setSortOrder("asc");
     } else {
-      setSortOrder(null); // Third click: reset to default
+      setSortOrder(null);
     }
   };
 
@@ -347,7 +344,6 @@ export function TradeHistory() {
     if (!entryTime || !exitTime) return null;
 
     try {
-      // Convert 12-hour format to 24-hour format if needed
       const convertTo24Hour = (time: string): string => {
         if (time.includes("AM") || time.includes("PM")) {
           const [timeStr, period] = time.split(" ");
@@ -397,8 +393,6 @@ export function TradeHistory() {
   ): number | null => {
     if (!trade.exitPremium) return null;
 
-    // For BUY: Exit Premium - Entry Premium (positive when exit > entry)
-    // For SELL: Entry Premium - Exit Premium (positive when entry > exit)
     return trade.action === "buy"
       ? trade.exitPremium - trade.entryPremium
       : trade.entryPremium - trade.exitPremium;
@@ -411,7 +405,6 @@ export function TradeHistory() {
     const spotPrice = trade.symbolPrice;
     const strikePrice = trade.strikePrice;
 
-    // Get strike interval for the symbol
     const strikeIntervals: { [key: string]: number } = {
       NIFTY: 50,
     };
@@ -420,12 +413,10 @@ export function TradeHistory() {
     const diff = strikePrice - spotPrice;
     const strikeCount = Math.abs(Math.round(diff / interval));
 
-    // Check if ATM (within half interval)
     if (Math.abs(diff) < interval / 2) {
       return "ATM";
     }
 
-    // For Call options
     if (trade.optionType === "call") {
       if (diff > 0) {
         return `${strikeCount} OTM`;
@@ -433,7 +424,6 @@ export function TradeHistory() {
         return `${strikeCount} ITM`;
       }
     } else {
-      // For Put options
       if (diff < 0) {
         return `${strikeCount} OTM`;
       } else {
@@ -451,7 +441,6 @@ export function TradeHistory() {
       return "text-red-600 bg-red-50 border-red-200";
     return "text-neutral-600 bg-neutral-50 border-neutral-200";
   };
-
 
   // Create a mapping from trade ID to trade number (chronological order)
   const tradeNumberMap = new Map<string, number>();
@@ -495,7 +484,6 @@ export function TradeHistory() {
 
   // Helper to extract display/sortable values for any column
   const getColVal = (trade: Trade, key: ColKey): string | number | null => {
-
     switch (key) {
       case "no":
         return tradeNumberMap.get(trade.id) || 0;
@@ -559,7 +547,6 @@ export function TradeHistory() {
     keys.forEach((k) => {
       const set = new Set<string>();
       filteredTrades.forEach((t) => set.add(String(getColVal(t, k))));
-      // Also include any currently selected values so user can uncheck them
       (colValueFilters[k] || []).forEach((v) => set.add(v));
       map[k] = Array.from(set).sort();
     });
@@ -569,14 +556,12 @@ export function TradeHistory() {
   // Apply Excel column filters on top of top-bar filteredTrades
   const excelFilteredTrades = useMemo(() => {
     return filteredTrades.filter((t) => {
-      // Category checkbox filters
       for (const [k, allowed] of Object.entries(colValueFilters)) {
         if (allowed && allowed.length > 0) {
           const val = String(getColVal(t, k as ColKey));
           if (!allowed.includes(val)) return false;
         }
       }
-      // Numeric range filters
       for (const [k, cond] of Object.entries(colNumFilters)) {
         if (!cond || (cond.min === "" && cond.max === "")) continue;
         const raw = getColVal(t, k as ColKey);
@@ -590,7 +575,7 @@ export function TradeHistory() {
       return true;
     });
   }, [filteredTrades, colValueFilters, colNumFilters, phases]);
-  
+
   const totalPnL = excelFilteredTrades.reduce(
     (sum, trade) => sum + (calculatePnL(trade) || 0),
     0,
@@ -599,7 +584,6 @@ export function TradeHistory() {
     (t) => calculatePnL(t) !== undefined,
   ).length;
   const openTrades = excelFilteredTrades.length - closedTrades;
-
 
   // Calculate total pages
   const totalPages = Math.ceil(excelFilteredTrades.length / TRADES_PER_PAGE);
@@ -641,7 +625,6 @@ export function TradeHistory() {
     });
   };
 
-  // Add or update sort level (multi-level by default when picked from menu, or Shift+Click)
   const setColumnSort = (key: ColKey, dir: "asc" | "desc", append = true) => {
     setSortRules((prev) => {
       const existing = prev.find((r) => r.key === key);
@@ -657,7 +640,6 @@ export function TradeHistory() {
     setSortRules((prev) => prev.filter((r) => r.key !== key));
   };
 
-  // Calculate pagination using excelFilteredTrades
   const startIndex = (currentPage - 1) * TRADES_PER_PAGE;
   const endIndex = startIndex + TRADES_PER_PAGE;
   const paginatedTrades = useMemo(
@@ -665,9 +647,6 @@ export function TradeHistory() {
     [excelFilteredTrades, sortRules, sortOrder, currentPage],
   );
 
-
-
-  // Group paginated trades by symbol
   const groupedTrades = paginatedTrades.reduce(
     (acc, trade) => {
       if (!acc[trade.symbol]) {
@@ -679,10 +658,8 @@ export function TradeHistory() {
     {} as { [key: string]: Trade[] },
   );
 
-  // Sort symbols alphabetically
   const symbols = Object.keys(groupedTrades).sort();
 
-  // Toggle symbol expansion
   const toggleSymbol = (symbol: string) => {
     setExpandedSymbols((prev) => ({
       ...prev,
@@ -690,7 +667,6 @@ export function TradeHistory() {
     }));
   };
 
-  // Toggle trade details expansion
   const toggleTradeDetails = (tradeId: string) => {
     setExpandedTrades((prev) => ({
       ...prev,
@@ -698,7 +674,6 @@ export function TradeHistory() {
     }));
   };
 
-  // Toggle all symbols
   const expandAll = () => {
     const allExpanded = Object.fromEntries(
       symbols.map((s) => [s, true]),
@@ -710,15 +685,12 @@ export function TradeHistory() {
     setExpandedSymbols({});
     setExpandedTrades({});
   };
-
   // Export to CSV - ONLY RAW INPUT FIELDS (No calculated values)
   const exportToCSV = () => {
     const headers = [
-      // Trade identification
       "tradeId",
       "timestamp",
       "tradeNumber",
-      // Trade context
       "entryDate",
       "entryTime",
       "exitDate",
@@ -726,12 +698,10 @@ export function TradeHistory() {
       "assetClass",
       "symbol",
       "instrument",
-      // Option details
       "optionType",
       "strikePrice",
       "expiryDate",
       "symbolPrice",
-      // Trade entry
       "tradeBasedOn",
       "action",
       "quantity",
@@ -739,12 +709,10 @@ export function TradeHistory() {
       "lotUnitSize",
       "entryPremium",
       "entryOrderType",
-      // Trade exit
       "exitPremium",
       "exitOrderType",
       "exitReason",
       "earlyExit",
-      // Planned trade
       "isPlanned",
       "planEntryPrice",
       "planExitPrice",
@@ -753,12 +721,10 @@ export function TradeHistory() {
       "planQuantity",
       "planAction",
       "planLotUnitSize",
-      // Trade management
       "slModified",
       "modifiedSL",
       "slModificationReason",
       "isTrailingSL",
-      // Psychology
       "entryEmotions",
       "entryEmotionNotes",
       "inTradeEmotions",
@@ -767,12 +733,9 @@ export function TradeHistory() {
       "exitEmotionNotes",
       "postExitEmotions",
       "postExitEmotionNotes",
-      // Phase
       "phase",
       "allowedLotSize",
-      // Other
       "setup",
-
       "symbolChart",
       "giftNiftyChart",
       "callChart",
@@ -782,14 +745,10 @@ export function TradeHistory() {
     ];
 
     const rows = trades.map((trade) => {
-      const phaseDetails = getPhaseDetails(trade.phase);
-
       return [
-        // Trade identification
         trade.id,
         trade.timestamp,
         tradeNumberMap.get(trade.id) || "",
-        // Trade context
         trade.timestamp?.split("T")[0] || "",
         trade.entryTime || "",
         trade.exitDate || "",
@@ -797,12 +756,10 @@ export function TradeHistory() {
         trade.assetClass || "",
         trade.symbol,
         trade.instrument || "",
-        // Option details
         trade.optionType || "",
         trade.strikePrice,
         trade.expiryDate,
         trade.symbolPrice || "",
-        // Trade entry
         trade.tradeBasedOn || "",
         trade.action,
         trade.quantity,
@@ -810,12 +767,10 @@ export function TradeHistory() {
         trade.lotUnitSize || "",
         trade.entryPremium,
         trade.entryOrderType || "",
-        // Trade exit
         trade.exitPremium || "",
         trade.exitOrderType || "",
         trade.exitReason || "",
         trade.earlyExit ? "Yes" : "No",
-        // Planned trade
         trade.isPlanned ? "Yes" : "No",
         trade.planEntryPrice || "",
         trade.planExitPrice || "",
@@ -824,14 +779,12 @@ export function TradeHistory() {
         trade.planQuantity || "",
         trade.planAction || "",
         trade.planLotUnitSize || "",
-        // Trade management
         trade.slModified ? "Yes" : "No",
         trade.modifiedSL || "",
         trade.slModificationReason ||
           trade.modifiedSLReason ||
           "",
         trade.isTrailingSL ? "Yes" : "No",
-        // Psychology
         trade.entryEmotions || "",
         trade.entryEmotionNotes || "",
         trade.inTradeEmotions || "",
@@ -840,12 +793,9 @@ export function TradeHistory() {
         trade.exitEmotionNotes || "",
         trade.postExitEmotions || "",
         trade.postExitEmotionNotes || "",
-        // Phase
         trade.phase || "",
         trade.allowedLotSize || "",
-        // Other
         trade.setup || "",
-
         trade.symbolChart || "",
         trade.giftNiftyChart || "",
         trade.callChart || "",
@@ -853,7 +803,6 @@ export function TradeHistory() {
         trade.totalInvested || "",
         trade.notes || "",
       ].map((val) => {
-        // Escape quotes and wrap in quotes if contains comma or quotes
         const strVal = String(val);
         if (
           strVal.includes(",") ||
@@ -871,7 +820,6 @@ export function TradeHistory() {
       ...rows.map((row) => row.join(",")),
     ].join("\n");
 
-    // Create and download file
     const blob = new Blob([csvContent], {
       type: "text/csv;charset=utf-8;",
     });
@@ -912,12 +860,10 @@ export function TradeHistory() {
           return;
         }
 
-        // Parse headers
         const headers = lines[0]
           .split(",")
           .map((h) => h.trim().replace(/^"|"$/g, ""));
 
-        // Validate required columns
         const errors: ValidationError[] = [];
         const warnings: ValidationError[] = [];
         const requiredColumns = [
@@ -943,16 +889,13 @@ export function TradeHistory() {
           });
         }
 
-        // Parse rows
         const newTrades: Trade[] = [];
         const skippedTrades: string[] = [];
-        let addedCount = 0;
 
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i];
           if (!line.trim()) continue;
 
-          // Parse CSV line (handle quoted values)
           const values: string[] = [];
           let current = "";
           let inQuotes = false;
@@ -971,13 +914,11 @@ export function TradeHistory() {
           }
           values.push(current.trim());
 
-          // Create object from headers and values
           const row: any = {};
           headers.forEach((header, index) => {
             row[header] = values[index] || "";
           });
 
-          // Check if trade already exists (skip duplicates)
           if (
             row.tradeId &&
             allTrades.some((t) => t.id === row.tradeId)
@@ -986,7 +927,6 @@ export function TradeHistory() {
             continue;
           }
 
-          // Validate required fields
           const rowErrors: ValidationError[] = [];
           const rowNumber = i + 1;
 
@@ -1056,26 +996,22 @@ export function TradeHistory() {
 
           if (rowErrors.length > 0) {
             errors.push(...rowErrors);
-            continue; // Skip this row
+            continue;
           }
 
-          // Helper to parse date from various formats
           const parseDate = (dateStr: string): string => {
             if (!dateStr)
               return new Date().toISOString().split("T")[0];
 
-            // If already in ISO format (YYYY-MM-DD)
             if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
               return dateStr.split("T")[0];
             }
 
-            // Parse "DD-MM-YYYY" format (e.g., "15-12-2025")
             if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(dateStr)) {
               const [day, month, year] = dateStr.split("-");
               return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
             }
 
-            // Parse "23 Mar 2026" format
             try {
               const parts = dateStr.split(" ");
               if (parts.length === 3) {
@@ -1111,7 +1047,6 @@ export function TradeHistory() {
             return new Date().toISOString().split("T")[0];
           };
 
-          // Helper to derive day from date
           const getDayFromDate = (dateStr: string): string => {
             try {
               const date = new Date(dateStr);
@@ -1123,13 +1058,10 @@ export function TradeHistory() {
             }
           };
 
-          // Smart timestamp handling
           let timestamp = row.timestamp?.trim();
           if (!timestamp || timestamp === "") {
-            // Derive from entryDate + entryTime (match format from TradeJournal.tsx)
             const entryDate = parseDate(row.entryDate);
             const entryTime = row.entryTime?.trim() || "09:15";
-            // Ensure time has seconds
             const timeWithSeconds =
               entryTime.includes(":") &&
               entryTime.split(":").length === 2
@@ -1140,21 +1072,17 @@ export function TradeHistory() {
             ).toISOString();
           }
 
-          // Derive day from timestamp if not provided
           const day =
             row.day?.trim() || getDayFromDate(timestamp);
 
-          // Convert "Yes"/"No" to boolean
           const parseBoolean = (val: string) =>
             val?.trim().toLowerCase() === "yes";
 
-          // Parse number or return undefined
           const parseNumber = (val: string) => {
             const parsed = parseFloat(val);
             return isNaN(parsed) ? undefined : parsed;
           };
 
-          // Build trade object
           const trade: Trade = {
             id:
               row.tradeId ||
@@ -1167,7 +1095,7 @@ export function TradeHistory() {
                 | "call"
                 | "put") || "call",
             strikePrice: parseFloat(row.strikePrice) || 0,
-            expiryDate: parseDate(row.expiryDate), // Parse and normalize expiry date
+            expiryDate: parseDate(row.expiryDate),
             tradeBasedOn: row.tradeBasedOn || "",
             action:
               (row.action?.toLowerCase() as "buy" | "sell") ||
@@ -1179,7 +1107,7 @@ export function TradeHistory() {
             exitTime: row.exitTime || "",
             exitDate: row.exitDate
               ? parseDate(row.exitDate)
-              : "", // Parse and normalize exit date
+              : "",
             assetClass: row.assetClass || "",
             instrument: row.instrument || "",
             symbolPrice: parseNumber(row.symbolPrice),
@@ -1232,10 +1160,8 @@ export function TradeHistory() {
           };
 
           newTrades.push(trade);
-          addedCount++;
         }
 
-        // Create preview data
         const preview = newTrades.slice(0, 5).map((t) => ({
           Symbol: t.symbol,
           Strike: t.strikePrice,
@@ -1246,7 +1172,6 @@ export function TradeHistory() {
           Date: new Date(t.timestamp).toLocaleDateString(),
         }));
 
-        // Show validation dialog
         const result: CSVValidationResult = {
           isValid: errors.length === 0,
           errors,
@@ -1269,7 +1194,6 @@ export function TradeHistory() {
 
     reader.readAsText(file);
 
-    // Reset file input so same file can be selected again
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -1281,7 +1205,6 @@ export function TradeHistory() {
 
     setIsImporting(true);
     try {
-      // Bulk insert all trades in a single database operation
       const importedCount = await bulkAddTrades(pendingTrades);
 
       setShowTradeValidation(false);
@@ -1291,7 +1214,6 @@ export function TradeHistory() {
         `✅ Successfully imported ${importedCount} trades!`,
       );
 
-      // Reload trades to show newly imported data
       await loadTrades();
     } catch (error) {
       console.error("Error during bulk import:", error);
@@ -1313,7 +1235,6 @@ export function TradeHistory() {
     const phaseDetails = getPhaseDetails(trade.phase);
 
     const handleEdit = () => {
-      // Navigate to journal page with trade ID for editing
       navigate(`/journal?edit=${trade.id}`);
     };
 
@@ -1332,7 +1253,42 @@ export function TradeHistory() {
       }
     };
 
-        const pnl = calculatePnL(trade);
+    const pnl = calculatePnL(trade);
+
+    const [isQuickEditing, setIsQuickEditing] = useState(false);
+    const [isSavingQuickEdit, setIsSavingQuickEdit] = useState(false);
+    const [draftSetup, setDraftSetup] = useState(trade.setup || "");
+    const [draftTradeBasedOn, setDraftTradeBasedOn] = useState(trade.tradeBasedOn || "");
+    const [draftExitReason, setDraftExitReason] = useState(trade.exitReason || "");
+    const [draftNotes, setDraftNotes] = useState(trade.notes || "");
+
+    const startQuickEdit = () => {
+      setDraftSetup(trade.setup || "");
+      setDraftTradeBasedOn(trade.tradeBasedOn || "");
+      setDraftExitReason(trade.exitReason || "");
+      setDraftNotes(trade.notes || "");
+      setIsQuickEditing(true);
+    };
+
+    const handleSaveQuickEdit = async () => {
+      if (isSavingQuickEdit) return;
+      setIsSavingQuickEdit(true);
+      try {
+        await updateTrade(trade.id, {
+          ...trade,
+          setup: draftSetup.trim(),
+          tradeBasedOn: draftTradeBasedOn.trim(),
+          exitReason: draftExitReason.trim(),
+          notes: draftNotes,
+        });
+        setIsQuickEditing(false);
+      } catch (error) {
+        console.error("Error saving quick edit:", error);
+        alert("❌ Failed to save trade updates. Please try again.");
+      } finally {
+        setIsSavingQuickEdit(false);
+      }
+    };
 
     return (
       <div
@@ -1341,7 +1297,7 @@ export function TradeHistory() {
         }`}
       >
         {/* Main row with horizontal scroll */}
-           <div
+        <div
           className={`min-w-[1700px] grid grid-cols-[50px_100px_80px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 items-center transition-colors ${
             isDark
               ? "hover:bg-zinc-800/40"
@@ -1368,7 +1324,6 @@ export function TradeHistory() {
           </div>
           <div className="truncate">
             {trade.setup ? (
-
               <Badge
                 variant="outline"
                 onClick={(e) => {
@@ -1390,7 +1345,6 @@ export function TradeHistory() {
             )}
           </div>
 
-          {/* Asset Class, Instrument, Phase Type */}
           <div
             className={`text-xs ${
               isDark ? "text-zinc-300" : "text-neutral-600"
@@ -1520,527 +1474,244 @@ export function TradeHistory() {
           </div>
         </div>
 
-
-        {/* Expanded details */}
+        {/* Expanded details (Viewport-fitted, Compact + Inline Editable) */}
         {isExpanded && (
           <div
-            className={`px-4 py-5 border-t space-y-4 ${
+            className={`sticky left-0 max-w-[calc(100vw-3rem)] px-5 py-4 border-t space-y-3.5 ${
               isDark
                 ? "bg-zinc-900 border-zinc-800"
                 : "bg-neutral-50 border-neutral-100"
             }`}
           >
-            {/* Basic Trade Details */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {/* Header + Quick Edit Controls */}
+            <div className="flex items-center justify-between">
+              <span
+                className={`text-[11px] font-semibold uppercase tracking-wider ${
+                  isDark ? "text-zinc-400" : "text-neutral-500"
+                }`}
+              >
+                Trade Particulars & Review
+              </span>
+
+              {!isQuickEditing ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={startQuickEdit}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  <Edit2 className="size-3 mr-1.5" />
+                  Quick Edit
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsQuickEditing(false)}
+                    disabled={isSavingQuickEdit}
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSaveQuickEdit}
+                    disabled={isSavingQuickEdit}
+                    className={`h-7 px-3 text-xs ${
+                      isDark
+                        ? "bg-zinc-100 text-black hover:bg-white"
+                        : "bg-black text-white hover:bg-neutral-800"
+                    }`}
+                  >
+                    <Check className="size-3 mr-1.5" />
+                    {isSavingQuickEdit ? "Saving..." : "Save"}
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Compact 5-Column Core Details */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
-                  Symbol Price:
+                <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                  Spot Price:
                 </span>
-                <p
-                  className={`text-sm font-medium ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
-                  {trade.symbolPrice
-                    ? `₹${trade.symbolPrice}`
-                    : "—"}
+                <p className={`text-sm font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
+                  {trade.symbolPrice ? `₹${trade.symbolPrice}` : "—"}
                 </p>
               </div>
+
               <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
+                <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
                   Expiry Date:
                 </span>
-                <p
-                  className={`text-sm font-medium ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
+                <p className={`text-sm font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
                   {trade.expiryDate || "—"}
                 </p>
               </div>
+
               <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
-                  Exit Date:
+                <span className={`text-xs font-medium block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                  Setup:
                 </span>
-                <p
-                  className={`text-sm font-medium ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
-                  {trade.exitDate || "—"}
-                </p>
+                {isQuickEditing ? (
+                  <>
+                    <input
+                      type="text"
+                      list={`setup-options-${trade.id}`}
+                      value={draftSetup}
+                      onChange={(e) => setDraftSetup(e.target.value)}
+                      placeholder="Select or type setup..."
+                      className={`mt-1 w-full px-2.5 py-1 text-sm rounded-lg border outline-none ${
+                        isDark
+                          ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
+                          : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
+                      }`}
+                    />
+                    <datalist id={`setup-options-${trade.id}`}>
+                      {Array.from(
+                        new Set([
+                          ...(settings?.setups || []),
+                          ...uniqueSetups,
+                        ]),
+                      ).map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  </>
+                ) : (
+                  <p className={`text-sm font-medium ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
+                    {trade.setup || "—"}
+                  </p>
+                )}
               </div>
+
               <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
-                  Exit Time:
+                <span className={`text-xs font-medium block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                  Exit Reason:
                 </span>
-                <p
-                  className={`text-sm font-medium ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
-                  {trade.exitTime || "—"}
-                </p>
+                {isQuickEditing ? (
+                  <>
+                    <input
+                      type="text"
+                      list={`exit-reason-options-${trade.id}`}
+                      value={draftExitReason}
+                      onChange={(e) => setDraftExitReason(e.target.value)}
+                      placeholder="Select or type..."
+                      className={`mt-1 w-full px-2.5 py-1 text-sm rounded-lg border outline-none ${
+                        isDark
+                          ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
+                          : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
+                      }`}
+                    />
+                    <datalist id={`exit-reason-options-${trade.id}`}>
+                      <option value="SL Hit" />
+                      <option value="Target Hit" />
+                      <option value="Manual Exit" />
+                      <option value="Trailing SL" />
+                      <option value="Auto Square-off" />
+                    </datalist>
+                  </>
+                ) : (
+                  <p className={`text-sm font-medium ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
+                    {trade.exitReason || "—"}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <span className={`text-xs font-medium block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                  Trade Based On:
+                </span>
+                {isQuickEditing ? (
+                  <input
+                    type="text"
+                    value={draftTradeBasedOn}
+                    onChange={(e) => setDraftTradeBasedOn(e.target.value)}
+                    placeholder="e.g., Nifty..."
+                    className={`mt-1 w-full px-2.5 py-1 text-sm rounded-lg border outline-none ${
+                      isDark
+                        ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
+                        : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
+                    }`}
+                  />
+                ) : (
+                  <p className={`text-sm font-medium ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
+                    {trade.tradeBasedOn
+                      ? trade.tradeBasedOn
+                          .replace(/_/g, " ")
+                          .replace(/\b\w/g, (c) => c.toUpperCase())
+                      : "—"}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Order Types & Execution */}
-            <div className="grid grid-cols-4 gap-4">
-              <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
-                  Entry Order Type:
+            {/* Notes (View or Inline Edit) */}
+            {(isQuickEditing || trade.notes) && (
+              <div className={`border-t pt-3 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+                <span className={`text-xs font-medium block mb-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                  Notes:
                 </span>
-                <p
-                  className={`text-sm font-medium capitalize ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
-                  {trade.entryOrderType || "—"}
-                </p>
-              </div>
-              <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
-                  Exit Order Type:
-                </span>
-                <p
-                  className={`text-sm font-medium capitalize ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
-                  {trade.exitOrderType || "—"}
-                </p>
-              </div>
-              <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
-                  Quantity:
-                </span>
-                <p
-                  className={`text-sm font-medium ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
-                  {trade.quantity || "—"}
-                </p>
-              </div>
-              <div>
-                <span
-                  className={`text-xs font-medium ${
-                    isDark
-                      ? "text-zinc-400"
-                      : "text-neutral-500"
-                  }`}
-                >
-                  Lot Unit Size:
-                </span>
-                <p
-                  className={`text-sm font-medium ${
-                    isDark
-                      ? "text-zinc-100"
-                      : "text-neutral-900"
-                  }`}
-                >
-                  {trade.lotUnitSize || "—"}
-                </p>
-              </div>
-            </div>
-
-            {/* Setup & Exit Details */}
-{(trade.setup ||
-  trade.tradeBasedOn ||
-  trade.exitReason ||
-  trade.earlyExit) && (
- <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {trade.setup && (
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      Setup:
-                    </span>
-                    <p
-                      className={`text-sm font-medium ${
-                        isDark
-                          ? "text-zinc-100"
-                          : "text-neutral-900"
-                      }`}
-                    >
-                      {trade.setup}
-                    </p>
-                  </div>
-                )}
-   {trade.tradeBasedOn && (
-  <div>
-    <span
-      className={`text-xs font-medium ${
-        isDark
-          ? "text-zinc-400"
-          : "text-neutral-500"
-      }`}
-    >
-      Trade Based On:
-    </span>
-    <p
-      className={`text-sm font-medium ${
-        isDark
-          ? "text-zinc-100"
-          : "text-neutral-900"
-      }`}
-    >
-     {trade.tradeBasedOn
-  ?.replace(/_/g, " ")
-  .replace(/\b\w/g, (c) => c.toUpperCase())}
-    </p>
-  </div>
-)}
-                {trade.exitReason && (
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                      
-                    >
-                      Exit Reason:
-                    </span>
-                    <p
-                      className={`text-sm font-medium ${
-                        isDark
-                          ? "text-zinc-100"
-                          : "text-neutral-900"
-                      }`}
-                    >
-                      {trade.exitReason}
-                    </p>
-                  </div>
-                )}
-                {trade.earlyExit && (
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      Early Exit:
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="bg-amber-50 border-amber-200 text-amber-700"
-                    >
-                      Yes
-                    </Badge>
-                  </div>
+                {isQuickEditing ? (
+                  <textarea
+                    rows={2}
+                    value={draftNotes}
+                    onChange={(e) => setDraftNotes(e.target.value)}
+                    placeholder="Write post-trade review notes..."
+                    className={`w-full px-3 py-2 text-sm rounded-lg border outline-none ${
+                      isDark
+                        ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
+                        : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
+                    }`}
+                  />
+                ) : (
+                  <p className={`text-sm leading-relaxed ${isDark ? "text-zinc-300" : "text-neutral-700"}`}>
+                    {trade.notes}
+                  </p>
                 )}
               </div>
             )}
 
-            {/* SL Modification Details */}
-            {(trade.slModified ||
-              trade.modifiedSL ||
-              trade.isTrailingSL) && (
-              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
-                <h4   className={`text-sm font-semibold mb-3 ${     isDark       ? "text-zinc-200"       : "text-neutral-700"   }`} >
-                  Stop Loss Management
-                </h4>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      SL Modified:
-                    </span>
-                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
-                      {trade.slModified ? "Yes" : "No"}
-                    </p>
-                  </div>
-                  {trade.modifiedSL && (
-                    <div>
-                      <span
-                        className={`text-xs font-medium ${
-                          isDark
-                            ? "text-zinc-400"
-                            : "text-neutral-500"
-                        }`}
-                      >
-                        Modified SL Value:
-                      </span>
-                      <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
-                        {trade.modifiedSL}
-                      </p>
-                    </div>
-                  )}
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      Trailing SL:
-                    </span>
-                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
-                      {trade.isTrailingSL ? "Yes" : "No"}
-                    </p>
-                  </div>
-                </div>
-                {(trade.slModificationReason ||
-                  trade.modifiedSLReason) && (
-                  <div className="mt-3">
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      SL Modification Reason:
-                    </span>
-                    <p
-  className={`text-sm mt-1 ${
-    isDark
-      ? "text-zinc-300"
-      : "text-neutral-700"
-  }`}
->
-                      {trade.slModificationReason ||
-                        trade.modifiedSLReason}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Planned Trade Details */}
-            {trade.isPlanned && (
-              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
-                <h4   className={`text-sm font-semibold mb-3 ${     isDark       ? "text-zinc-200"       : "text-neutral-700"   }`} >
-                  📋 Planned Trade Details
-                </h4>
-                <div className="grid grid-cols-4 gap-4">
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      Planned Entry:
-                    </span>
-                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
-                      {trade.planEntryPrice
-                        ? `₹${trade.planEntryPrice}`
-                        : "—"}
-                    </p>
-                  </div>
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      Planned Exit:
-                    </span>
-                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
-                      {trade.planExitPrice
-                        ? `₹${trade.planExitPrice}`
-                        : "—"}
-                    </p>
-                  </div>
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      Planned SL:
-                    </span>
-                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
-                      {trade.planStopLoss
-                        ? `₹${trade.planStopLoss}`
-                        : "—"}
-                    </p>
-                  </div>
-                  <div>
-                    <span
-                      className={`text-xs font-medium ${
-                        isDark
-                          ? "text-zinc-400"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      Planned Lot Size:
-                    </span>
-                    <p   className={`text-sm ${     isDark       ? "text-zinc-100"       : "text-neutral-900"   }`} >
-                      {trade.planLotSize || "—"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Emotions Section */}
+            {/* Emotions Section (Only renders if logged) */}
             {(trade.entryEmotions ||
               trade.inTradeEmotions ||
               trade.exitEmotions ||
               trade.postExitEmotions) && (
-              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
-                <h4   className={`text-sm font-semibold mb-3 ${     isDark       ? "text-zinc-200"       : "text-neutral-700"   }`} >
-                  😊 Emotional Journey
-                </h4>
-                <div className="space-y-3">
+              <div className={`border-t pt-3 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+                <span className={`text-xs font-medium block mb-2 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                  Emotional Journey:
+                </span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {trade.entryEmotions && (
-                    <div className={`rounded-lg p-3 border ${isDark ? "bg-blue-950/30 border-blue-900/50" : "bg-blue-50 border-blue-100"}`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-semibold ${isDark ? "text-blue-300" : "text-blue-900"}`}>
-                          Entry Emotions:
-                        </span>
-                        <span className={`text-sm ${isDark ? "text-blue-200" : "text-blue-700"}`}>
-                          {trade.entryEmotions}
-                        </span>
-                      </div>
-                      {trade.entryEmotionNotes && (
-                        <p className={`text-xs mt-1 ${isDark ? "text-blue-400" : "text-blue-600"}`}>
-                          {trade.entryEmotionNotes}
-                        </p>
-                      )}
+                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-blue-950/30 border-blue-900/50 text-blue-200" : "bg-blue-50 border-blue-100 text-blue-800"}`}>
+                      <span className="font-semibold">Entry: </span>{trade.entryEmotions}
+                      {trade.entryEmotionNotes && <p className="opacity-80 mt-0.5">{trade.entryEmotionNotes}</p>}
                     </div>
                   )}
                   {trade.inTradeEmotions && (
-                    <div className={`rounded-lg p-3 border ${isDark ? "bg-amber-950/30 border-amber-900/50" : "bg-amber-50 border-amber-100"}`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-semibold ${isDark ? "text-amber-300" : "text-amber-900"}`}>
-                          In-Trade Emotions:
-                        </span>
-                        <span className={`text-sm ${isDark ? "text-amber-200" : "text-amber-700"}`}>
-                          {trade.inTradeEmotions}
-                        </span>
-                      </div>
-                      {trade.inTradeEmotionNotes && (
-                        <p className={`text-xs mt-1 ${isDark ? "text-amber-400" : "text-amber-600"}`}>
-                          {trade.inTradeEmotionNotes}
-                        </p>
-                      )}
+                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-amber-950/30 border-amber-900/50 text-amber-200" : "bg-amber-50 border-amber-100 text-amber-800"}`}>
+                      <span className="font-semibold">In-Trade: </span>{trade.inTradeEmotions}
+                      {trade.inTradeEmotionNotes && <p className="opacity-80 mt-0.5">{trade.inTradeEmotionNotes}</p>}
                     </div>
                   )}
                   {trade.exitEmotions && (
-                    <div className={`rounded-lg p-3 border ${isDark ? "bg-purple-950/30 border-purple-900/50" : "bg-purple-50 border-purple-100"}`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-semibold ${isDark ? "text-purple-300" : "text-purple-900"}`}>
-                          Exit Emotions:
-                        </span>
-                        <span className={`text-sm ${isDark ? "text-purple-200" : "text-purple-700"}`}>
-                          {trade.exitEmotions}
-                        </span>
-                      </div>
-                      {trade.exitEmotionNotes && (
-                        <p className={`text-xs mt-1 ${isDark ? "text-purple-400" : "text-purple-600"}`}>
-                          {trade.exitEmotionNotes}
-                        </p>
-                      )}
+                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-purple-950/30 border-purple-900/50 text-purple-200" : "bg-purple-50 border-purple-100 text-purple-800"}`}>
+                      <span className="font-semibold">Exit: </span>{trade.exitEmotions}
+                      {trade.exitEmotionNotes && <p className="opacity-80 mt-0.5">{trade.exitEmotionNotes}</p>}
                     </div>
                   )}
                   {trade.postExitEmotions && (
-                    <div className={`rounded-lg p-3 border ${isDark ? "bg-emerald-950/30 border-emerald-900/50" : "bg-emerald-50 border-emerald-100"}`}>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs font-semibold ${isDark ? "text-emerald-300" : "text-emerald-900"}`}>
-                          Post-Exit Emotions:
-                        </span>
-                        <span className={`text-sm ${isDark ? "text-emerald-200" : "text-emerald-700"}`}>
-                          {trade.postExitEmotions}
-                        </span>
-                      </div>
-                      {trade.postExitEmotionNotes && (
-                        <p className={`text-xs mt-1 ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
-                          {trade.postExitEmotionNotes}
-                        </p>
-                      )}
+                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-emerald-950/30 border-emerald-900/50 text-emerald-200" : "bg-emerald-50 border-emerald-100 text-emerald-800"}`}>
+                      <span className="font-semibold">Post-Exit: </span>{trade.postExitEmotions}
+                      {trade.postExitEmotionNotes && <p className="opacity-80 mt-0.5">{trade.postExitEmotionNotes}</p>}
                     </div>
                   )}
                 </div>
-              </div>
-            )}
-
-            {trade.notes && (
-              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
-                <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Notes:
-                </span>
-                <p className={`text-sm mt-1 ${isDark ? "text-zinc-300" : "text-neutral-700"}`}>
-                  {trade.notes}
-                </p>
               </div>
             )}
 
@@ -2049,11 +1720,11 @@ export function TradeHistory() {
               trade.giftNiftyChart ||
               trade.callChart ||
               trade.putChart) && (
-              <div className={`border-t pt-4 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
+              <div className={`border-t pt-3 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
                 <span className={`text-xs font-medium mb-2 block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
                   Chart Attachments:
                 </span>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {(() => {
                     const imgs: { url: string; label: string }[] = [
                       trade.symbolChart    ? { url: trade.symbolChart,    label: "Symbol Chart" }    : null,
@@ -2067,7 +1738,7 @@ export function TradeHistory() {
                         <img
                           src={img.url}
                           alt={img.label}
-                          className={`w-full h-32 object-cover rounded border cursor-zoom-in hover:opacity-80 transition-opacity ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
+                          className={`w-full h-36 object-cover rounded-lg border cursor-zoom-in hover:opacity-85 transition-opacity ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
                           onClick={() => setLightbox({ images: imgs, index: idx })}
                         />
                       </div>
@@ -2081,7 +1752,6 @@ export function TradeHistory() {
       </div>
     );
   };
-
   const NUMERIC_COLS: ColKey[] = ["no", "lots", "entry", "exit", "duration", "premium", "pnl"];
 
   const ExcelHeaderCell = ({
@@ -2364,7 +2034,6 @@ export function TradeHistory() {
   return (
     <div
       className={`min-h-screen ${
-
         isDark
           ? "bg-[#0A0A0A] text-zinc-100"
           : "bg-zinc-50 text-neutral-900"
@@ -2419,7 +2088,6 @@ export function TradeHistory() {
             <span className={`text-lg font-bold ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
               {excelFilteredTrades.length}
             </span>
-
           </div>
 
           <div
@@ -2510,7 +2178,6 @@ export function TradeHistory() {
             Collapse All
           </Button>
         </div>
-
 
         {/* Filter & Navigation Bar */}
         <div
@@ -2663,14 +2330,11 @@ export function TradeHistory() {
               Reset ({excelFilteredTrades.length}/{trades.length})
             </Button>
           )}
-
         </div>
       </div>
 
-    {/* Trades List */}
+      {/* Trades List */}
       {excelFilteredTrades.length === 0 ? (
-
-
         <div className={`text-center py-12 rounded-lg border ${isDark ? "bg-zinc-900 border-zinc-800" : "bg-neutral-50 border-neutral-200"}`}>
           <p className={`text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
             No trades found. Start by adding your first trade!
@@ -2688,7 +2352,6 @@ export function TradeHistory() {
               0,
             );
             const sortedTrades = applyMultiSort(symbolTrades);
-
 
             return (
               <div
@@ -2768,7 +2431,6 @@ export function TradeHistory() {
                       {/* Column headers */}
                       <div
                         className={`sticky top-0 z-20 grid grid-cols-[50px_100px_80px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 border-b ${
-
                           isDark
                             ? "bg-zinc-950 border-zinc-800"
                             : "bg-neutral-50 border-neutral-200"
@@ -2802,9 +2464,6 @@ export function TradeHistory() {
                       </div>
 
                       {/* Trade rows */}
-
-
-                      {/* Trade rows */}
                       {sortedTrades.map((trade) => (
                         <TradeRow
                           key={trade.id}
@@ -2820,7 +2479,7 @@ export function TradeHistory() {
         </div>
       )}
 
-        {/* Pagination Controls */}
+      {/* Pagination Controls */}
       {excelFilteredTrades.length > TRADES_PER_PAGE && (
         <div
           className={`mt-6 flex items-center justify-between rounded-2xl p-4 border ${
@@ -2838,7 +2497,6 @@ export function TradeHistory() {
             {Math.min(endIndex, excelFilteredTrades.length)} of{" "}
             {excelFilteredTrades.length} trades
           </div>
-
 
           <div className="flex items-center gap-2">
             <Button
