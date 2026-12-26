@@ -1,4 +1,3 @@
-import { PerformanceMetricsV2 } from "./components/PerformanceMetricsV2";
 import { createBrowserRouter, Navigate } from "react-router";
 import { TradeJournal } from "./components/TradeJournal";
 import { TradeHistory } from "./components/TradeHistory";
@@ -21,16 +20,15 @@ import { Login } from "./components/Login";
 import ResetPassword from "./components/ResetPassword";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
-
 export const router = createBrowserRouter([
   {
     path: "/login",
     element: <Login />,
   },
   {
-  path: "/reset-password",
-  element: <ResetPassword />,
-},
+    path: "/reset-password",
+    element: <ResetPassword />,
+  },
   {
     path: "/",
     element: (
@@ -51,17 +49,6 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
   },
-    {
-    path: "/dashboard/performance-metrics-v2",
-    element: (
-      <ProtectedRoute>
-        <Layout>
-          <PerformanceMetricsV2 />
-        </Layout>
-      </ProtectedRoute>
-    ),
-  },
-
   {
     path: "/dashboard/emotion-overview",
     element: (

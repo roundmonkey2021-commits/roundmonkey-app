@@ -6,7 +6,6 @@ import {
   Settings as SettingsIcon,
   Moon,
   Sun,
-  TrendingUp,
   BrainCircuit,
   CheckSquare,
   ChevronDown,
@@ -15,7 +14,6 @@ import {
   Shield,
   BookOpen,
   LogOut,
-  User,
   Target,
   FlaskConical,
   LayoutDashboard,
@@ -52,10 +50,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const getIconColor = (name: string) => {
     switch (name) {
       case "Analytics":
-        return "text-blue-500";
-
       case "Performance Metrics":
-      case "Performance V2":
         return "text-blue-500";
 
       case "Emotion Overview":
@@ -105,11 +100,6 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           name: "Performance Metrics",
           href: "/dashboard/performance-metrics",
           icon: BarChart3,
-        },
-        {
-          name: "Performance V2",
-          href: "/dashboard/performance-metrics-v2",
-          icon: TrendingUp,
         },
         {
           name: "Emotion Overview",
