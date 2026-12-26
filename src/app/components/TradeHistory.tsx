@@ -81,6 +81,7 @@ interface TradeReviewModalProps {
   durationFormatted: string;
   premiumCaptured: number | null;
   phaseType?: string;
+  phaseLabel?: string;
   setupOptions: string[];
   entryEmotionOptions: string[];
   inTradeEmotionOptions: string[];
@@ -102,6 +103,7 @@ function TradeReviewModal({
   durationFormatted,
   premiumCaptured,
   phaseType,
+  phaseLabel,
   setupOptions,
   entryEmotionOptions,
   inTradeEmotionOptions,
@@ -142,21 +144,29 @@ function TradeReviewModal({
     trade.planAction || trade.action || "buy",
   );
   const [planEntryPrice, setPlanEntryPrice] = useState(
-    trade.planEntryPrice !== undefined ? String(trade.planEntryPrice) : "",
+    trade.planEntryPrice !== undefined && trade.planEntryPrice !== null
+      ? String(trade.planEntryPrice)
+      : "",
   );
   const [planExitPrice, setPlanExitPrice] = useState(
-    trade.planExitPrice !== undefined ? String(trade.planExitPrice) : "",
+    trade.planExitPrice !== undefined && trade.planExitPrice !== null
+      ? String(trade.planExitPrice)
+      : "",
   );
   const [planStopLoss, setPlanStopLoss] = useState(
-    trade.planStopLoss !== undefined ? String(trade.planStopLoss) : "",
+    trade.planStopLoss !== undefined && trade.planStopLoss !== null
+      ? String(trade.planStopLoss)
+      : "",
   );
   const [planLotSize, setPlanLotSize] = useState(
-    trade.planLotSize !== undefined ? String(trade.planLotSize) : "",
+    trade.planLotSize !== undefined && trade.planLotSize !== null
+      ? String(trade.planLotSize)
+      : "",
   );
   const [planLotUnitSize, setPlanLotUnitSize] = useState(
-    trade.planLotUnitSize !== undefined
+    trade.planLotUnitSize
       ? String(trade.planLotUnitSize)
-      : trade.lotUnitSize !== undefined
+      : trade.lotUnitSize
         ? String(trade.lotUnitSize)
         : "65",
   );
@@ -226,14 +236,30 @@ function TradeReviewModal({
     setIsTrailingSL(Boolean(trade.isTrailingSL));
     setIsPlanned(Boolean(trade.isPlanned));
     setPlanAction(trade.planAction || trade.action || "buy");
-    setPlanEntryPrice(trade.planEntryPrice !== undefined ? String(trade.planEntryPrice) : "");
-    setPlanExitPrice(trade.planExitPrice !== undefined ? String(trade.planExitPrice) : "");
-    setPlanStopLoss(trade.planStopLoss !== undefined ? String(trade.planStopLoss) : "");
-    setPlanLotSize(trade.planLotSize !== undefined ? String(trade.planLotSize) : "");
+    setPlanEntryPrice(
+      trade.planEntryPrice !== undefined && trade.planEntryPrice !== null
+        ? String(trade.planEntryPrice)
+        : "",
+    );
+    setPlanExitPrice(
+      trade.planExitPrice !== undefined && trade.planExitPrice !== null
+        ? String(trade.planExitPrice)
+        : "",
+    );
+    setPlanStopLoss(
+      trade.planStopLoss !== undefined && trade.planStopLoss !== null
+        ? String(trade.planStopLoss)
+        : "",
+    );
+    setPlanLotSize(
+      trade.planLotSize !== undefined && trade.planLotSize !== null
+        ? String(trade.planLotSize)
+        : "",
+    );
     setPlanLotUnitSize(
-      trade.planLotUnitSize !== undefined
+      trade.planLotUnitSize
         ? String(trade.planLotUnitSize)
-        : trade.lotUnitSize !== undefined
+        : trade.lotUnitSize
           ? String(trade.lotUnitSize)
           : "65",
     );
@@ -482,7 +508,7 @@ function TradeReviewModal({
             >
               {trade.action.toUpperCase()}
             </Badge>
-            {phaseType && (
+            {(phaseLabel || phaseType) && (
               <Badge
                 variant="outline"
                 className={`text-xs ${
@@ -491,7 +517,7 @@ function TradeReviewModal({
                     : "bg-emerald-50 border-emerald-200 text-emerald-700"
                 }`}
               >
-                {phaseType}
+                {phaseLabel || phaseType}
               </Badge>
             )}
             <Badge
@@ -3550,6 +3576,10 @@ export function TradeHistory() {
           )}
           premiumCaptured={calculatePremiumCaptured(modalTrade)}
           phaseType={getPhaseDetails(modalTrade.phase)?.phaseType}
+          phaseLabel={(() => {
+            const pd = getPhaseDetails(modalTrade.phase);
+            return pd ? `Phase ${pd.phaseNumber} (${pd.phaseType})` : undefined;
+          })()}
           setupOptions={setupOptions}
           entryEmotionOptions={entryEmotionOptions}
           inTradeEmotionOptions={inTradeEmotionOptions}
