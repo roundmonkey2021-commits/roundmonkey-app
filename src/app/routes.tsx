@@ -1,3 +1,4 @@
+import { PerformanceMetricsV2 } from "./components/PerformanceMetricsV2";
 import { createBrowserRouter, Navigate } from "react-router";
 import { TradeJournal } from "./components/TradeJournal";
 import { TradeHistory } from "./components/TradeHistory";
@@ -50,6 +51,17 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
   },
+    {
+    path: "/dashboard/performance-metrics-v2",
+    element: (
+      <ProtectedRoute>
+        <Layout>
+          <PerformanceMetricsV2 />
+        </Layout>
+      </ProtectedRoute>
+    ),
+  },
+
   {
     path: "/dashboard/emotion-overview",
     element: (

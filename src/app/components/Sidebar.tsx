@@ -55,6 +55,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         return "text-blue-500";
 
       case "Performance Metrics":
+      case "Performance V2":
         return "text-blue-500";
 
       case "Emotion Overview":
@@ -104,6 +105,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           name: "Performance Metrics",
           href: "/dashboard/performance-metrics",
           icon: BarChart3,
+        },
+        {
+          name: "Performance V2",
+          href: "/dashboard/performance-metrics-v2",
+          icon: TrendingUp,
         },
         {
           name: "Emotion Overview",
@@ -175,7 +181,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       return location.pathname.startsWith("/dashboard");
     }
 
-    return location.pathname.startsWith(path);
+    return (
+      location.pathname === path ||
+      location.pathname.startsWith(`${path}/`)
+    );
   };
 
   const toggleExpand = (itemName: string) => {
@@ -205,49 +214,49 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       `}
     >
       {/* Logo */}
-<div className="px-5 py-6 border-b border-zinc-800">
-  <div className="flex items-center gap-2">
-    <div
-      className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
-        isDark
-          ? "bg-zinc-800 border-zinc-700"
-          : "bg-white border-neutral-200"
-      }`}
-    >
-      <span
-        className={`text-lg font-black tracking-tight ${
-          isDark
-            ? "text-white"
-            : "text-neutral-900"
-        }`}
-      >
-        R
-      </span>
-    </div>
+      <div className="px-5 py-6 border-b border-zinc-800">
+        <div className="flex items-center gap-2">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
+              isDark
+                ? "bg-zinc-800 border-zinc-700"
+                : "bg-white border-neutral-200"
+            }`}
+          >
+            <span
+              className={`text-lg font-black tracking-tight ${
+                isDark
+                  ? "text-white"
+                  : "text-neutral-900"
+              }`}
+            >
+              R
+            </span>
+          </div>
 
-    <div>
-      <h1
-        className={`font-bold tracking-tight ${
-          isDark
-            ? "text-zinc-100"
-            : "text-neutral-900"
-        }`}
-      >
-        RMC
-      </h1>
+          <div>
+            <h1
+              className={`font-bold tracking-tight ${
+                isDark
+                  ? "text-zinc-100"
+                  : "text-neutral-900"
+              }`}
+            >
+              RMC
+            </h1>
 
-      <p
-        className={`text-xs ${
-          isDark
-            ? "text-zinc-500"
-            : "text-neutral-500"
-        }`}
-      >
-        Performance OS
-      </p>
-    </div>
-  </div>
-</div>
+            <p
+              className={`text-xs ${
+                isDark
+                  ? "text-zinc-500"
+                  : "text-neutral-500"
+              }`}
+            >
+              Performance OS
+            </p>
+          </div>
+        </div>
+      </div>
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
