@@ -64,9 +64,9 @@ export function TradeHistory() {
   // Ref for file input
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Pagination state
+  // Pagination state (10 trades per page)
   const [currentPage, setCurrentPage] = useState(1);
-  const TRADES_PER_PAGE = 50;
+  const TRADES_PER_PAGE = 10;
 
   // Filter to only show NIFTY trades (exclude BANKNIFTY, FINNIFTY, MIDCPNIFTY)
   const trades = useMemo(
@@ -150,15 +150,13 @@ export function TradeHistory() {
     optionTypeFilter !== "all" ||
     phaseFilter !== "all";
 
-  // Excel-style multi-level sort & column filter types
+  // Excel-style multi-level sort & column filter types (assetClass & instrument hidden)
   type ColKey =
     | "no"
     | "date"
     | "entryTime"
     | "exitTime"
     | "setup"
-    | "assetClass"
-    | "instrument"
     | "phaseType"
     | "strike"
     | "moneyness"
@@ -215,10 +213,10 @@ export function TradeHistory() {
   const [expandedSymbols, setExpandedSymbols] = useState<{
     [key: string]: boolean;
   }>({ NIFTY: true });
-  // State to track which individual trades are expanded to show details
-  const [expandedTrades, setExpandedTrades] = useState<{
-    [key: string]: boolean;
-  }>({});
+
+  // Selected trade ID for the Trade Review Modal (Eye button)
+  const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
+
   // State for sorting
   const [sortOrder, setSortOrder] = useState<
     "asc" | "desc" | null
@@ -495,10 +493,6 @@ export function TradeHistory() {
         return trade.exitTime || "(Blanks)";
       case "setup":
         return trade.setup?.trim() || "(Blanks)";
-      case "assetClass":
-        return trade.assetClass || "(Blanks)";
-      case "instrument":
-        return trade.instrument || "(Blanks)";
       case "phaseType": {
         const pd = getPhaseDetails(trade.phase);
         return pd ? pd.phaseType : "(Blanks)";
@@ -535,8 +529,6 @@ export function TradeHistory() {
       "entryTime",
       "exitTime",
       "setup",
-      "assetClass",
-      "instrument",
       "phaseType",
       "strike",
       "moneyness",
@@ -640,11 +632,16 @@ export function TradeHistory() {
     setSortRules((prev) => prev.filter((r) => r.key !== key));
   };
 
+  const orderedFilteredTrades = useMemo(
+    () => applyMultiSort(excelFilteredTrades),
+    [excelFilteredTrades, sortRules, sortOrder],
+  );
+
   const startIndex = (currentPage - 1) * TRADES_PER_PAGE;
   const endIndex = startIndex + TRADES_PER_PAGE;
   const paginatedTrades = useMemo(
-    () => applyMultiSort(excelFilteredTrades).slice(startIndex, endIndex),
-    [excelFilteredTrades, sortRules, sortOrder, currentPage],
+    () => orderedFilteredTrades.slice(startIndex, endIndex),
+    [orderedFilteredTrades, startIndex, endIndex],
   );
 
   const groupedTrades = paginatedTrades.reduce(
@@ -667,13 +664,6 @@ export function TradeHistory() {
     }));
   };
 
-  const toggleTradeDetails = (tradeId: string) => {
-    setExpandedTrades((prev) => ({
-      ...prev,
-      [tradeId]: !prev[tradeId],
-    }));
-  };
-
   const expandAll = () => {
     const allExpanded = Object.fromEntries(
       symbols.map((s) => [s, true]),
@@ -683,7 +673,7 @@ export function TradeHistory() {
 
   const collapseAll = () => {
     setExpandedSymbols({});
-    setExpandedTrades({});
+    setSelectedTradeId(null);
   };
   // Export to CSV - ONLY RAW INPUT FIELDS (No calculated values)
   const exportToCSV = () => {
@@ -1223,9 +1213,8 @@ export function TradeHistory() {
     }
   };
 
-  // TradeRow Component - Displays individual trade details
+  // TradeRow Component - Streamlined Summary Row (Asset Class & Instrument hidden)
   const TradeRow = ({ trade }: { trade: Trade }) => {
-    const isExpanded = expandedTrades[trade.id];
     const moneyness = calculateMoneyness(trade);
     const duration = calculateDuration(
       trade.entryTime,
@@ -1233,6 +1222,7 @@ export function TradeHistory() {
     );
     const premiumCaptured = calculatePremiumCaptured(trade);
     const phaseDetails = getPhaseDetails(trade.phase);
+    const pnl = calculatePnL(trade);
 
     const handleEdit = () => {
       navigate(`/journal?edit=${trade.id}`);
@@ -1246,47 +1236,13 @@ export function TradeHistory() {
       ) {
         try {
           await deleteTrade(trade.id);
+          if (selectedTradeId === trade.id) {
+            setSelectedTradeId(null);
+          }
         } catch (error) {
           console.error("Error deleting trade:", error);
           alert("Failed to delete trade. Please try again.");
         }
-      }
-    };
-
-    const pnl = calculatePnL(trade);
-
-    const [isQuickEditing, setIsQuickEditing] = useState(false);
-    const [isSavingQuickEdit, setIsSavingQuickEdit] = useState(false);
-    const [draftSetup, setDraftSetup] = useState(trade.setup || "");
-    const [draftTradeBasedOn, setDraftTradeBasedOn] = useState(trade.tradeBasedOn || "");
-    const [draftExitReason, setDraftExitReason] = useState(trade.exitReason || "");
-    const [draftNotes, setDraftNotes] = useState(trade.notes || "");
-
-    const startQuickEdit = () => {
-      setDraftSetup(trade.setup || "");
-      setDraftTradeBasedOn(trade.tradeBasedOn || "");
-      setDraftExitReason(trade.exitReason || "");
-      setDraftNotes(trade.notes || "");
-      setIsQuickEditing(true);
-    };
-
-    const handleSaveQuickEdit = async () => {
-      if (isSavingQuickEdit) return;
-      setIsSavingQuickEdit(true);
-      try {
-        await updateTrade(trade.id, {
-          ...trade,
-          setup: draftSetup.trim(),
-          tradeBasedOn: draftTradeBasedOn.trim(),
-          exitReason: draftExitReason.trim(),
-          notes: draftNotes,
-        });
-        setIsQuickEditing(false);
-      } catch (error) {
-        console.error("Error saving quick edit:", error);
-        alert("❌ Failed to save trade updates. Please try again.");
-      } finally {
-        setIsSavingQuickEdit(false);
       }
     };
 
@@ -1296,9 +1252,8 @@ export function TradeHistory() {
           isDark ? "border-zinc-800" : "border-neutral-100"
         }`}
       >
-        {/* Main row with horizontal scroll */}
         <div
-          className={`min-w-[1700px] grid grid-cols-[50px_100px_80px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 items-center transition-colors ${
+          className={`min-w-[1440px] grid grid-cols-[50px_100px_80px_80px_140px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 items-center transition-colors ${
             isDark
               ? "hover:bg-zinc-800/40"
               : "hover:bg-neutral-50"
@@ -1345,20 +1300,6 @@ export function TradeHistory() {
             )}
           </div>
 
-          <div
-            className={`text-xs ${
-              isDark ? "text-zinc-300" : "text-neutral-600"
-            }`}
-          >
-            {trade.assetClass || "—"}
-          </div>
-          <div
-            className={`text-xs ${
-              isDark ? "text-zinc-300" : "text-neutral-600"
-            }`}
-          >
-            {trade.instrument || "—"}
-          </div>
           {phaseDetails ? (
             <Badge
               variant="outline"
@@ -1450,7 +1391,8 @@ export function TradeHistory() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => toggleTradeDetails(trade.id)}
+              onClick={() => setSelectedTradeId(trade.id)}
+              title="Open Trade Review & Psychology Sheet"
               className="h-7 px-2"
             >
               <Eye className="size-3.5" />
@@ -1459,6 +1401,7 @@ export function TradeHistory() {
               variant="ghost"
               size="sm"
               onClick={handleEdit}
+              title="Full Trade Entry Edit"
               className="h-7 px-2"
             >
               <Edit2 className="size-3.5" />
@@ -1467,288 +1410,842 @@ export function TradeHistory() {
               variant="ghost"
               size="sm"
               onClick={handleDelete}
+              title="Delete Trade"
               className="h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
             >
               <Trash2 className="size-3.5" />
             </Button>
           </div>
         </div>
+      </div>
+    );
+  };
 
-        {/* Expanded details (Viewport-fitted, Compact + Inline Editable) */}
-        {isExpanded && (
+  // TradeReviewModal Component - Dedicated "Small Page" opened by Eye button
+  const TradeReviewModal = () => {
+    const currentIndex = orderedFilteredTrades.findIndex((t) => t.id === selectedTradeId);
+    const trade =
+      currentIndex >= 0
+        ? orderedFilteredTrades[currentIndex]
+        : trades.find((t) => t.id === selectedTradeId);
+
+    if (!trade) return null;
+
+    const prevTrade = currentIndex > 0 ? orderedFilteredTrades[currentIndex - 1] : null;
+    const nextTrade =
+      currentIndex >= 0 && currentIndex < orderedFilteredTrades.length - 1
+        ? orderedFilteredTrades[currentIndex + 1]
+        : null;
+
+    const pnl = calculatePnL(trade);
+    const moneyness = calculateMoneyness(trade);
+    const duration = calculateDuration(trade.entryTime, trade.exitTime);
+    const premiumCaptured = calculatePremiumCaptured(trade);
+    const phaseDetails = getPhaseDetails(trade.phase);
+
+    const qty =
+      trade.quantity ||
+      (trade.lotSize && trade.lotUnitSize ? trade.lotSize * trade.lotUnitSize : 0);
+    const capitalDeployed =
+      trade.totalInvested && trade.totalInvested > 0
+        ? trade.totalInvested
+        : qty > 0
+          ? trade.entryPremium * qty
+          : null;
+    const roiPercent =
+      pnl !== undefined && capitalDeployed && capitalDeployed > 0
+        ? (pnl / capitalDeployed) * 100
+        : null;
+
+    // Editable fields (only fields NOT auto-logged by trade_logger.py)
+    const [setup, setSetup] = useState(trade.setup || "");
+    const [tradeBasedOn, setTradeBasedOn] = useState(trade.tradeBasedOn || "");
+    const [exitReason, setExitReason] = useState(trade.exitReason || "");
+    const [earlyExit, setEarlyExit] = useState(Boolean(trade.earlyExit));
+    const [slModified, setSlModified] = useState(Boolean(trade.slModified));
+    const [modifiedSL, setModifiedSL] = useState(trade.modifiedSL || "");
+    const [slModificationReason, setSlModificationReason] = useState(
+      trade.slModificationReason || trade.modifiedSLReason || "",
+    );
+    const [isTrailingSL, setIsTrailingSL] = useState(Boolean(trade.isTrailingSL));
+
+    // Planned trade fields
+    const [isPlanned, setIsPlanned] = useState(Boolean(trade.isPlanned));
+    const [planEntryPrice, setPlanEntryPrice] = useState(
+      trade.planEntryPrice !== undefined ? String(trade.planEntryPrice) : "",
+    );
+    const [planExitPrice, setPlanExitPrice] = useState(
+      trade.planExitPrice !== undefined ? String(trade.planExitPrice) : "",
+    );
+    const [planStopLoss, setPlanStopLoss] = useState(
+      trade.planStopLoss !== undefined ? String(trade.planStopLoss) : "",
+    );
+    const [planLotSize, setPlanLotSize] = useState(
+      trade.planLotSize !== undefined ? String(trade.planLotSize) : "",
+    );
+
+    // 4-Stage Emotions (pulled from settings?.emotions)
+    const [entryEmotions, setEntryEmotions] = useState(trade.entryEmotions || "");
+    const [entryEmotionNotes, setEntryEmotionNotes] = useState(trade.entryEmotionNotes || "");
+    const [inTradeEmotions, setInTradeEmotions] = useState(trade.inTradeEmotions || "");
+    const [inTradeEmotionNotes, setInTradeEmotionNotes] = useState(trade.inTradeEmotionNotes || "");
+    const [exitEmotions, setExitEmotions] = useState(trade.exitEmotions || "");
+    const [exitEmotionNotes, setExitEmotionNotes] = useState(trade.exitEmotionNotes || "");
+    const [postExitEmotions, setPostExitEmotions] = useState(trade.postExitEmotions || "");
+    const [postExitEmotionNotes, setPostExitEmotionNotes] = useState(
+      trade.postExitEmotionNotes || "",
+    );
+
+    const [notes, setNotes] = useState(trade.notes || "");
+    const [isSaving, setIsSaving] = useState(false);
+    const [savedFeedback, setSavedFeedback] = useState(false);
+
+    // Sync local draft state when switching between trades via Prev/Next arrows
+    useEffect(() => {
+      setSetup(trade.setup || "");
+      setTradeBasedOn(trade.tradeBasedOn || "");
+      setExitReason(trade.exitReason || "");
+      setEarlyExit(Boolean(trade.earlyExit));
+      setSlModified(Boolean(trade.slModified));
+      setModifiedSL(trade.modifiedSL || "");
+      setSlModificationReason(trade.slModificationReason || trade.modifiedSLReason || "");
+      setIsTrailingSL(Boolean(trade.isTrailingSL));
+      setIsPlanned(Boolean(trade.isPlanned));
+      setPlanEntryPrice(trade.planEntryPrice !== undefined ? String(trade.planEntryPrice) : "");
+      setPlanExitPrice(trade.planExitPrice !== undefined ? String(trade.planExitPrice) : "");
+      setPlanStopLoss(trade.planStopLoss !== undefined ? String(trade.planStopLoss) : "");
+      setPlanLotSize(trade.planLotSize !== undefined ? String(trade.planLotSize) : "");
+      setEntryEmotions(trade.entryEmotions || "");
+      setEntryEmotionNotes(trade.entryEmotionNotes || "");
+      setInTradeEmotions(trade.inTradeEmotions || "");
+      setInTradeEmotionNotes(trade.inTradeEmotionNotes || "");
+      setExitEmotions(trade.exitEmotions || "");
+      setExitEmotionNotes(trade.exitEmotionNotes || "");
+      setPostExitEmotions(trade.postExitEmotions || "");
+      setPostExitEmotionNotes(trade.postExitEmotionNotes || "");
+      setNotes(trade.notes || "");
+      setSavedFeedback(false);
+    }, [trade.id]);
+
+    // Close modal on Escape (unless lightbox is currently open)
+    useEffect(() => {
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && !lightbox) {
+          setSelectedTradeId(null);
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+    }, [lightbox]);
+
+    const parseOptNum = (v: string): number | undefined => {
+      const n = parseFloat(v);
+      return isNaN(n) ? undefined : n;
+    };
+
+    const handleSave = async () => {
+      if (isSaving) return;
+      setIsSaving(true);
+      setSavedFeedback(false);
+      try {
+        await updateTrade(trade.id, {
+          ...trade,
+          setup: setup.trim(),
+          tradeBasedOn: tradeBasedOn.trim(),
+          exitReason: exitReason.trim(),
+          earlyExit,
+          slModified,
+          modifiedSL: slModified ? modifiedSL.trim() : "",
+          slModificationReason: slModified ? slModificationReason.trim() : "",
+          isTrailingSL,
+          isPlanned,
+          planEntryPrice: isPlanned ? parseOptNum(planEntryPrice) : undefined,
+          planExitPrice: isPlanned ? parseOptNum(planExitPrice) : undefined,
+          planStopLoss: isPlanned ? parseOptNum(planStopLoss) : undefined,
+          planLotSize: isPlanned ? parseOptNum(planLotSize) : undefined,
+          entryEmotions,
+          entryEmotionNotes,
+          inTradeEmotions,
+          inTradeEmotionNotes,
+          exitEmotions,
+          exitEmotionNotes,
+          postExitEmotions,
+          postExitEmotionNotes,
+          notes,
+        });
+        setSavedFeedback(true);
+        setTimeout(() => setSavedFeedback(false), 2500);
+      } catch (err) {
+        console.error("Failed to save trade review:", err);
+        alert("❌ Failed to save trade review. Please try again.");
+      } finally {
+        setIsSaving(false);
+      }
+    };
+
+    const emotionOptions = useMemo(() => {
+      const base = settings?.emotions || [];
+      const extras = [entryEmotions, inTradeEmotions, exitEmotions, postExitEmotions].filter(
+        Boolean,
+      );
+      return Array.from(new Set([...base, ...extras]));
+    }, [settings?.emotions, entryEmotions, inTradeEmotions, exitEmotions, postExitEmotions]);
+
+    const setupOptions = useMemo(
+      () => Array.from(new Set([...(settings?.setups || []), ...uniqueSetups])),
+      [settings?.setups, uniqueSetups],
+    );
+
+    const parsedPlanEntry = parseOptNum(planEntryPrice);
+    const parsedPlanExit = parseOptNum(planExitPrice);
+    const parsedPlanLots = parseOptNum(planLotSize);
+
+    const inputClass = `w-full px-2.5 py-1.5 text-xs rounded-lg border outline-none transition-colors ${
+      isDark
+        ? "bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-600"
+        : "bg-white border-neutral-200 text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400"
+    }`;
+
+    const labelClass = `text-[11px] font-medium block mb-1 ${
+      isDark ? "text-zinc-400" : "text-neutral-500"
+    }`;
+
+    const sectionCardClass = `rounded-xl border p-4 space-y-3 ${
+      isDark ? "bg-zinc-900/80 border-zinc-800" : "bg-neutral-50/70 border-neutral-200/80"
+    }`;
+
+    return (
+      <div
+        className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6"
+        onClick={() => setSelectedTradeId(null)}
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`w-full max-w-4xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
+            isDark
+              ? "bg-[#0F0F10] border-zinc-800 text-zinc-100"
+              : "bg-white border-neutral-200 text-neutral-900"
+          }`}
+        >
+          {/* Sticky Modal Header */}
           <div
-            className={`sticky left-0 max-w-[calc(100vw-3rem)] px-5 py-4 border-t space-y-3.5 ${
-              isDark
-                ? "bg-zinc-900 border-zinc-800"
-                : "bg-neutral-50 border-neutral-100"
+            className={`px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 ${
+              isDark ? "bg-zinc-950 border-zinc-800" : "bg-neutral-50 border-neutral-200"
             }`}
           >
-            {/* Header + Quick Edit Controls */}
-            <div className="flex items-center justify-between">
-              <span
-                className={`text-[11px] font-semibold uppercase tracking-wider ${
-                  isDark ? "text-zinc-400" : "text-neutral-500"
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs font-semibold text-neutral-500">
+                #{tradeNumberMap.get(trade.id)}
+              </span>
+              <span className="text-sm font-bold">{formatDate(trade.timestamp)}</span>
+              <Badge
+                variant="outline"
+                className={`text-xs ${
+                  trade.optionType === "call"
+                    ? "bg-green-50 border-green-200 text-green-700"
+                    : "bg-red-50 border-red-200 text-red-700"
                 }`}
               >
-                Trade Particulars & Review
-              </span>
-
-              {!isQuickEditing ? (
-                <Button
-                  type="button"
+                {trade.strikePrice} {trade.optionType.toUpperCase()}
+              </Badge>
+              <Badge
+                variant="outline"
+                className={`text-xs ${
+                  moneyness.includes("ITM")
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                    : moneyness === "ATM"
+                      ? "bg-amber-50 border-amber-200 text-amber-700"
+                      : "bg-red-50 border-red-200 text-red-700"
+                }`}
+              >
+                {moneyness}
+              </Badge>
+              <Badge
+                variant="outline"
+                className={`text-xs ${
+                  trade.action === "buy"
+                    ? "bg-blue-50 border-blue-200 text-blue-700"
+                    : "bg-purple-50 border-purple-200 text-purple-700"
+                }`}
+              >
+                {trade.action.toUpperCase()}
+              </Badge>
+              {phaseDetails && (
+                <Badge
                   variant="outline"
-                  size="sm"
-                  onClick={startQuickEdit}
-                  className="h-7 px-2.5 text-xs"
+                  className={`text-xs ${
+                    phaseDetails.phaseType === "Paper"
+                      ? "bg-amber-50 border-amber-200 text-amber-700"
+                      : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  }`}
                 >
-                  <Edit2 className="size-3 mr-1.5" />
-                  Quick Edit
-                </Button>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setIsQuickEditing(false)}
-                    disabled={isSavingQuickEdit}
-                    className="h-7 px-2.5 text-xs"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleSaveQuickEdit}
-                    disabled={isSavingQuickEdit}
-                    className={`h-7 px-3 text-xs ${
-                      isDark
-                        ? "bg-zinc-100 text-black hover:bg-white"
-                        : "bg-black text-white hover:bg-neutral-800"
+                  {phaseDetails.phaseType}
+                </Badge>
+              )}
+              <Badge
+                variant="outline"
+                className={`text-xs ${
+                  pnl === undefined
+                    ? "bg-neutral-50 border-neutral-200 text-neutral-600"
+                    : pnl >= 0
+                      ? "bg-green-50 border-green-200 text-green-700"
+                      : "bg-red-50 border-red-200 text-red-700"
+                }`}
+              >
+                {pnl === undefined ? "Open" : pnl >= 0 ? "Win" : "Loss"}
+              </Badge>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!prevTrade}
+                onClick={() => prevTrade && setSelectedTradeId(prevTrade.id)}
+                title="Previous Trade"
+                className="h-7 w-7 p-0"
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!nextTrade}
+                onClick={() => nextTrade && setSelectedTradeId(nextTrade.id)}
+                title="Next Trade"
+                className="h-7 w-7 p-0"
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedTradeId(null)}
+                title="Close (Esc)"
+                className="h-7 w-7 p-0 ml-1"
+              >
+                <XIcon className="size-4" />
+              </Button>
+            </div>
+          </div>
+
+          {/* Scrollable Modal Body */}
+          <div className="p-5 overflow-y-auto space-y-4">
+            {/* Section 1: Read-Only Execution Snapshot (Auto-logged by trade_logger.py) */}
+            <div className={sectionCardClass}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Execution Snapshot (Auto-Logged)
+                </span>
+                <span className="text-[11px] text-neutral-500 font-mono">
+                  {trade.entryTime || "—"} → {trade.exitTime || "—"} ({formatDuration(duration)})
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 pt-1">
+                <div>
+                  <span className={labelClass}>Entry → Exit ₹</span>
+                  <p className="text-xs font-semibold tabular-nums">
+                    ₹{trade.entryPremium.toFixed(2)} →{" "}
+                    {trade.exitPremium ? `₹${trade.exitPremium.toFixed(2)}` : "Open"}
+                  </p>
+                </div>
+                <div>
+                  <span className={labelClass}>Points Captured</span>
+                  <p className="text-xs font-semibold tabular-nums">
+                    {premiumCaptured !== null
+                      ? `${premiumCaptured >= 0 ? "+" : ""}${premiumCaptured.toFixed(2)} pts`
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className={labelClass}>Size (Lots / Qty)</span>
+                  <p className="text-xs font-semibold tabular-nums">
+                    {trade.lotSize || "—"} {qty > 0 ? `(${qty} qty)` : ""}
+                  </p>
+                </div>
+                <div>
+                  <span className={labelClass}>Capital Deployed</span>
+                  <p className="text-xs font-semibold tabular-nums">
+                    {capitalDeployed !== null ? formatCurrency(capitalDeployed) : "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className={labelClass}>P&L & ROI %</span>
+                  <p
+                    className={`text-xs font-bold tabular-nums ${
+                      pnl === undefined
+                        ? "text-neutral-400"
+                        : pnl >= 0
+                          ? "text-emerald-500"
+                          : "text-red-500"
                     }`}
                   >
-                    <Check className="size-3 mr-1.5" />
-                    {isSavingQuickEdit ? "Saving..." : "Save"}
-                  </Button>
+                    {pnl !== undefined
+                      ? `${pnl >= 0 ? "+" : ""}${formatCurrency(pnl)}`
+                      : "Open"}
+                    {roiPercent !== null && (
+                      <span className="ml-1 font-semibold">
+                        ({roiPercent >= 0 ? "+" : ""}
+                        {roiPercent.toFixed(1)}%)
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <span className={labelClass}>Spot Price</span>
+                  <p className="text-xs font-semibold tabular-nums">
+                    {trade.symbolPrice ? `₹${trade.symbolPrice}` : "—"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 2: Editable Context & Trade Management */}
+            <div className={sectionCardClass}>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                Trade Context & Management
+              </span>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelClass}>Setup / Strategy</label>
+                  <input
+                    type="text"
+                    list={`modal-setup-${trade.id}`}
+                    value={setup}
+                    onChange={(e) => setSetup(e.target.value)}
+                    placeholder="Select or type setup..."
+                    className={inputClass}
+                  />
+                  <datalist id={`modal-setup-${trade.id}`}>
+                    {setupOptions.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Reason for Exit</label>
+                  <input
+                    type="text"
+                    list={`modal-exit-${trade.id}`}
+                    value={exitReason}
+                    onChange={(e) => setExitReason(e.target.value)}
+                    placeholder="Target Hit, SL Hit..."
+                    className={inputClass}
+                  />
+                  <datalist id={`modal-exit-${trade.id}`}>
+                    <option value="Target Hit" />
+                    <option value="SL Hit" />
+                    <option value="Manual Exit" />
+                    <option value="Trailing SL" />
+                    <option value="Auto Square-off" />
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Based On</label>
+                  <input
+                    type="text"
+                    value={tradeBasedOn}
+                    onChange={(e) => setTradeBasedOn(e.target.value)}
+                    placeholder="e.g., Nifty"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              {/* Discipline Toggles: Early Exit, SL Modified, Trailing SL */}
+              <div className="flex flex-wrap items-center gap-6 pt-1">
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={earlyExit}
+                    onChange={(e) => setEarlyExit(e.target.checked)}
+                    className="rounded accent-blue-500"
+                  />
+                  <span>Early Exit</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={slModified}
+                    onChange={(e) => setSlModified(e.target.checked)}
+                    className="rounded accent-blue-500"
+                  />
+                  <span>Was SL Modified?</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isTrailingSL}
+                    onChange={(e) => setIsTrailingSL(e.target.checked)}
+                    className="rounded accent-blue-500"
+                  />
+                  <span>Trailing SL</span>
+                </label>
+              </div>
+
+              {slModified && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className={labelClass}>Modified SL Value</label>
+                    <input
+                      type="text"
+                      value={modifiedSL}
+                      onChange={(e) => setModifiedSL(e.target.value)}
+                      placeholder="e.g., 180.00"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>SL Modification Reason</label>
+                    <input
+                      type="text"
+                      value={slModificationReason}
+                      onChange={(e) => setSlModificationReason(e.target.value)}
+                      placeholder="Why was SL moved?"
+                      className={inputClass}
+                    />
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Compact 5-Column Core Details */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <div>
-                <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Spot Price:
+            {/* Section 3: Editable Planned Trade & Plan vs. Actual */}
+            <div className={sectionCardClass}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Planned Trade & Plan vs. Actual
                 </span>
-                <p className={`text-sm font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
-                  {trade.symbolPrice ? `₹${trade.symbolPrice}` : "—"}
-                </p>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isPlanned}
+                    onChange={(e) => setIsPlanned(e.target.checked)}
+                    className="rounded accent-blue-500"
+                  />
+                  <span>Was this a Planned Trade?</span>
+                </label>
               </div>
 
-              <div>
-                <span className={`text-xs font-medium ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Expiry Date:
-                </span>
-                <p className={`text-sm font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
-                  {trade.expiryDate || "—"}
-                </p>
-              </div>
+              {isPlanned && (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className={labelClass}>Plan Entry ₹</label>
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={planEntryPrice}
+                        onChange={(e) => setPlanEntryPrice(e.target.value)}
+                        placeholder="0.00"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Plan Target / Exit ₹</label>
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={planExitPrice}
+                        onChange={(e) => setPlanExitPrice(e.target.value)}
+                        placeholder="0.00"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Plan Stop Loss ₹</label>
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={planStopLoss}
+                        onChange={(e) => setPlanStopLoss(e.target.value)}
+                        placeholder="0.00"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Plan Lots</label>
+                      <input
+                        type="number"
+                        value={planLotSize}
+                        onChange={(e) => setPlanLotSize(e.target.value)}
+                        placeholder="1"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
 
-              <div>
-                <span className={`text-xs font-medium block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Setup:
-                </span>
-                {isQuickEditing ? (
-                  <>
-                    <input
-                      type="text"
-                      list={`setup-options-${trade.id}`}
-                      value={draftSetup}
-                      onChange={(e) => setDraftSetup(e.target.value)}
-                      placeholder="Select or type setup..."
-                      className={`mt-1 w-full px-2.5 py-1 text-sm rounded-lg border outline-none ${
+                  {/* Live Plan vs Actual Diff Strip */}
+                  {(parsedPlanEntry !== undefined ||
+                    parsedPlanExit !== undefined ||
+                    parsedPlanLots !== undefined) && (
+                    <div
+                      className={`flex flex-wrap items-center gap-4 px-3 py-2 rounded-lg text-xs border ${
                         isDark
-                          ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
-                          : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
+                          ? "bg-zinc-950 border-zinc-800 text-zinc-300"
+                          : "bg-white border-neutral-200 text-neutral-700"
                       }`}
-                    />
-                    <datalist id={`setup-options-${trade.id}`}>
-                      {Array.from(
-                        new Set([
-                          ...(settings?.setups || []),
-                          ...uniqueSetups,
-                        ]),
-                      ).map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                    </datalist>
-                  </>
-                ) : (
-                  <p className={`text-sm font-medium ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
-                    {trade.setup || "—"}
-                  </p>
-                )}
-              </div>
+                    >
+                      <span className="font-semibold text-[11px] uppercase text-neutral-500">
+                        Plan vs. Actual:
+                      </span>
+                      {parsedPlanEntry !== undefined && (
+                        <span>
+                          Entry Diff:{" "}
+                          <strong className="tabular-nums">
+                            {(trade.entryPremium - parsedPlanEntry >= 0 ? "+" : "") +
+                              (trade.entryPremium - parsedPlanEntry).toFixed(2)}
+                          </strong>
+                        </span>
+                      )}
+                      {parsedPlanExit !== undefined && trade.exitPremium !== undefined && (
+                        <span>
+                          Exit Diff:{" "}
+                          <strong className="tabular-nums">
+                            {(trade.exitPremium - parsedPlanExit >= 0 ? "+" : "") +
+                              (trade.exitPremium - parsedPlanExit).toFixed(2)}
+                          </strong>
+                        </span>
+                      )}
+                      {parsedPlanLots !== undefined && trade.lotSize !== undefined && (
+                        <span>
+                          Lots Diff:{" "}
+                          <strong className="tabular-nums">
+                            {(trade.lotSize - parsedPlanLots >= 0 ? "+" : "") +
+                              (trade.lotSize - parsedPlanLots)}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
 
-              <div>
-                <span className={`text-xs font-medium block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Exit Reason:
-                </span>
-                {isQuickEditing ? (
-                  <>
-                    <input
-                      type="text"
-                      list={`exit-reason-options-${trade.id}`}
-                      value={draftExitReason}
-                      onChange={(e) => setDraftExitReason(e.target.value)}
-                      placeholder="Select or type..."
-                      className={`mt-1 w-full px-2.5 py-1 text-sm rounded-lg border outline-none ${
-                        isDark
-                          ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
-                          : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
-                      }`}
-                    />
-                    <datalist id={`exit-reason-options-${trade.id}`}>
-                      <option value="SL Hit" />
-                      <option value="Target Hit" />
-                      <option value="Manual Exit" />
-                      <option value="Trailing SL" />
-                      <option value="Auto Square-off" />
-                    </datalist>
-                  </>
-                ) : (
-                  <p className={`text-sm font-medium ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
-                    {trade.exitReason || "—"}
-                  </p>
-                )}
-              </div>
+            {/* Section 4: Editable Trade Psychology (2x2 Grid from settings.emotions) */}
+            <div className={sectionCardClass}>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                Trade Psychology
+              </span>
 
-              <div>
-                <span className={`text-xs font-medium block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Trade Based On:
-                </span>
-                {isQuickEditing ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Entry Emotions */}
+                <div
+                  className={`p-3 rounded-lg border space-y-2 ${
+                    isDark ? "bg-zinc-950/80 border-zinc-800" : "bg-white border-neutral-200"
+                  }`}
+                >
+                  <label className="text-xs font-semibold block">Entry</label>
+                  <select
+                    value={entryEmotions}
+                    onChange={(e) => setEntryEmotions(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Select emotion...</option>
+                    {emotionOptions.map((em) => (
+                      <option key={em} value={em}>
+                        {em}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="text"
-                    value={draftTradeBasedOn}
-                    onChange={(e) => setDraftTradeBasedOn(e.target.value)}
-                    placeholder="e.g., Nifty..."
-                    className={`mt-1 w-full px-2.5 py-1 text-sm rounded-lg border outline-none ${
-                      isDark
-                        ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
-                        : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
-                    }`}
+                    value={entryEmotionNotes}
+                    onChange={(e) => setEntryEmotionNotes(e.target.value)}
+                    placeholder="Entry emotion notes..."
+                    className={inputClass}
                   />
-                ) : (
-                  <p className={`text-sm font-medium ${isDark ? "text-zinc-100" : "text-neutral-900"}`}>
-                    {trade.tradeBasedOn
-                      ? trade.tradeBasedOn
-                          .replace(/_/g, " ")
-                          .replace(/\b\w/g, (c) => c.toUpperCase())
-                      : "—"}
-                  </p>
-                )}
+                </div>
+
+                {/* In-Trade Emotions */}
+                <div
+                  className={`p-3 rounded-lg border space-y-2 ${
+                    isDark ? "bg-zinc-950/80 border-zinc-800" : "bg-white border-neutral-200"
+                  }`}
+                >
+                  <label className="text-xs font-semibold block">In-Trade</label>
+                  <select
+                    value={inTradeEmotions}
+                    onChange={(e) => setInTradeEmotions(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Select emotion...</option>
+                    {emotionOptions.map((em) => (
+                      <option key={em} value={em}>
+                        {em}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={inTradeEmotionNotes}
+                    onChange={(e) => setInTradeEmotionNotes(e.target.value)}
+                    placeholder="In-trade emotion notes..."
+                    className={inputClass}
+                  />
+                </div>
+
+                {/* Exit Emotions */}
+                <div
+                  className={`p-3 rounded-lg border space-y-2 ${
+                    isDark ? "bg-zinc-950/80 border-zinc-800" : "bg-white border-neutral-200"
+                  }`}
+                >
+                  <label className="text-xs font-semibold block">Exit</label>
+                  <select
+                    value={exitEmotions}
+                    onChange={(e) => setExitEmotions(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Select emotion...</option>
+                    {emotionOptions.map((em) => (
+                      <option key={em} value={em}>
+                        {em}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={exitEmotionNotes}
+                    onChange={(e) => setExitEmotionNotes(e.target.value)}
+                    placeholder="Exit emotion notes..."
+                    className={inputClass}
+                  />
+                </div>
+
+                {/* Post-Exit Emotions */}
+                <div
+                  className={`p-3 rounded-lg border space-y-2 ${
+                    isDark ? "bg-zinc-950/80 border-zinc-800" : "bg-white border-neutral-200"
+                  }`}
+                >
+                  <label className="text-xs font-semibold block">Post-Exit</label>
+                  <select
+                    value={postExitEmotions}
+                    onChange={(e) => setPostExitEmotions(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">Select emotion...</option>
+                    {emotionOptions.map((em) => (
+                      <option key={em} value={em}>
+                        {em}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={postExitEmotionNotes}
+                    onChange={(e) => setPostExitEmotionNotes(e.target.value)}
+                    placeholder="Post-exit emotion notes..."
+                    className={inputClass}
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Notes (View or Inline Edit) */}
-            {(isQuickEditing || trade.notes) && (
-              <div className={`border-t pt-3 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
-                <span className={`text-xs font-medium block mb-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Notes:
-                </span>
-                {isQuickEditing ? (
-                  <textarea
-                    rows={2}
-                    value={draftNotes}
-                    onChange={(e) => setDraftNotes(e.target.value)}
-                    placeholder="Write post-trade review notes..."
-                    className={`w-full px-3 py-2 text-sm rounded-lg border outline-none ${
-                      isDark
-                        ? "bg-zinc-950 border-zinc-700 text-zinc-100 focus:border-zinc-500"
-                        : "bg-white border-neutral-300 text-neutral-900 focus:border-neutral-500"
-                    }`}
-                  />
-                ) : (
-                  <p className={`text-sm leading-relaxed ${isDark ? "text-zinc-300" : "text-neutral-700"}`}>
-                    {trade.notes}
-                  </p>
-                )}
+            {/* Section 5: Editable Review Notes & Read-Only Chart Attachments */}
+            <div className={sectionCardClass}>
+              <div>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block mb-1.5">
+                  Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Trade rationale, market conditions, lessons learned..."
+                  className={inputClass}
+                />
               </div>
-            )}
 
-            {/* Emotions Section (Only renders if logged) */}
-            {(trade.entryEmotions ||
-              trade.inTradeEmotions ||
-              trade.exitEmotions ||
-              trade.postExitEmotions) && (
-              <div className={`border-t pt-3 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
-                <span className={`text-xs font-medium block mb-2 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Emotional Journey:
-                </span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {trade.entryEmotions && (
-                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-blue-950/30 border-blue-900/50 text-blue-200" : "bg-blue-50 border-blue-100 text-blue-800"}`}>
-                      <span className="font-semibold">Entry: </span>{trade.entryEmotions}
-                      {trade.entryEmotionNotes && <p className="opacity-80 mt-0.5">{trade.entryEmotionNotes}</p>}
-                    </div>
-                  )}
-                  {trade.inTradeEmotions && (
-                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-amber-950/30 border-amber-900/50 text-amber-200" : "bg-amber-50 border-amber-100 text-amber-800"}`}>
-                      <span className="font-semibold">In-Trade: </span>{trade.inTradeEmotions}
-                      {trade.inTradeEmotionNotes && <p className="opacity-80 mt-0.5">{trade.inTradeEmotionNotes}</p>}
-                    </div>
-                  )}
-                  {trade.exitEmotions && (
-                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-purple-950/30 border-purple-900/50 text-purple-200" : "bg-purple-50 border-purple-100 text-purple-800"}`}>
-                      <span className="font-semibold">Exit: </span>{trade.exitEmotions}
-                      {trade.exitEmotionNotes && <p className="opacity-80 mt-0.5">{trade.exitEmotionNotes}</p>}
-                    </div>
-                  )}
-                  {trade.postExitEmotions && (
-                    <div className={`rounded-lg px-3 py-2 border text-xs ${isDark ? "bg-emerald-950/30 border-emerald-900/50 text-emerald-200" : "bg-emerald-50 border-emerald-100 text-emerald-800"}`}>
-                      <span className="font-semibold">Post-Exit: </span>{trade.postExitEmotions}
-                      {trade.postExitEmotionNotes && <p className="opacity-80 mt-0.5">{trade.postExitEmotionNotes}</p>}
-                    </div>
-                  )}
+              {(trade.symbolChart ||
+                trade.giftNiftyChart ||
+                trade.callChart ||
+                trade.putChart) && (
+                <div className="pt-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block mb-2">
+                    Chart Attachments (Click to Zoom)
+                  </span>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {(() => {
+                      const imgs: { url: string; label: string }[] = [
+                        trade.symbolChart
+                          ? { url: trade.symbolChart, label: "Symbol Chart" }
+                          : null,
+                        trade.giftNiftyChart
+                          ? { url: trade.giftNiftyChart, label: "Gift Nifty Chart" }
+                          : null,
+                        trade.callChart
+                          ? { url: trade.callChart, label: "Call Chart" }
+                          : null,
+                        trade.putChart
+                          ? { url: trade.putChart, label: "Put Chart" }
+                          : null,
+                      ].filter(Boolean) as { url: string; label: string }[];
+                      return imgs.map((img, idx) => (
+                        <div key={img.label}>
+                          <p className="text-[11px] text-neutral-500 mb-1">{img.label}</p>
+                          <img
+                            src={img.url}
+                            alt={img.label}
+                            className={`w-full h-32 object-cover rounded-lg border cursor-zoom-in hover:opacity-85 transition-opacity ${
+                              isDark ? "border-zinc-700" : "border-neutral-200"
+                            }`}
+                            onClick={() => setLightbox({ images: imgs, index: idx })}
+                          />
+                        </div>
+                      ));
+                    })()}
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {/* Chart Images */}
-            {(trade.symbolChart ||
-              trade.giftNiftyChart ||
-              trade.callChart ||
-              trade.putChart) && (
-              <div className={`border-t pt-3 ${isDark ? "border-zinc-800" : "border-neutral-200"}`}>
-                <span className={`text-xs font-medium mb-2 block ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-                  Chart Attachments:
-                </span>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  {(() => {
-                    const imgs: { url: string; label: string }[] = [
-                      trade.symbolChart    ? { url: trade.symbolChart,    label: "Symbol Chart" }    : null,
-                      trade.giftNiftyChart ? { url: trade.giftNiftyChart, label: "Gift Nifty Chart" } : null,
-                      trade.callChart      ? { url: trade.callChart,      label: "Call Chart" }      : null,
-                      trade.putChart       ? { url: trade.putChart,       label: "Put Chart" }       : null,
-                    ].filter(Boolean) as { url: string; label: string }[];
-                    return imgs.map((img, idx) => (
-                      <div key={img.label}>
-                        <p className={`text-xs mb-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>{img.label}</p>
-                        <img
-                          src={img.url}
-                          alt={img.label}
-                          className={`w-full h-36 object-cover rounded-lg border cursor-zoom-in hover:opacity-85 transition-opacity ${isDark ? "border-zinc-700" : "border-neutral-200"}`}
-                          onClick={() => setLightbox({ images: imgs, index: idx })}
-                        />
-                      </div>
-                    ));
-                  })()}
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        )}
+
+          {/* Sticky Modal Footer */}
+          <div
+            className={`px-5 py-3 border-t flex items-center justify-between ${
+              isDark ? "bg-zinc-950 border-zinc-800" : "bg-neutral-50 border-neutral-200"
+            }`}
+          >
+            <span className="text-xs text-emerald-500 font-medium">
+              {savedFeedback ? "✓ Saved to journal" : ""}
+            </span>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedTradeId(null)}
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSave}
+                disabled={isSaving}
+                className={
+                  isDark
+                    ? "bg-zinc-100 text-black hover:bg-white"
+                    : "bg-black text-white hover:bg-neutral-800"
+                }
+              >
+                <Check className="size-3.5 mr-1.5" />
+                {isSaving ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   };
@@ -2427,10 +2924,10 @@ export function TradeHistory() {
                     }`}
                     style={{ scrollbarWidth: "thin" }}
                   >
-                    <div className="min-w-[1700px]">
-                      {/* Column headers */}
+                    <div className="min-w-[1440px]">
+                      {/* Column headers (Asset Class & Instrument hidden) */}
                       <div
-                        className={`sticky top-0 z-20 grid grid-cols-[50px_100px_80px_80px_140px_80px_85px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 border-b ${
+                        className={`sticky top-0 z-20 grid grid-cols-[50px_100px_80px_80px_140px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 border-b ${
                           isDark
                             ? "bg-zinc-950 border-zinc-800"
                             : "bg-neutral-50 border-neutral-200"
@@ -2441,8 +2938,6 @@ export function TradeHistory() {
                         <ExcelHeaderCell colKey="entryTime" label="Entry Time" />
                         <ExcelHeaderCell colKey="exitTime" label="Exit Time" />
                         <ExcelHeaderCell colKey="setup" label="Setup" />
-                        <ExcelHeaderCell colKey="assetClass" label="Asset Class" />
-                        <ExcelHeaderCell colKey="instrument" label="Instrument" />
                         <ExcelHeaderCell colKey="phaseType" label="Phase Type" />
                         <ExcelHeaderCell colKey="strike" label="Strike" />
                         <ExcelHeaderCell colKey="moneyness" label="Moneyness" />
@@ -2579,6 +3074,9 @@ export function TradeHistory() {
           </div>
         </div>
       )}
+
+      {/* Trade Review & Psychology Modal (Opened by Eye button) */}
+      {selectedTradeId && <TradeReviewModal />}
 
       {/* Lightbox */}
       {lightbox && (
