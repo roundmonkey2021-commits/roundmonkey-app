@@ -3,7 +3,6 @@ import { Download } from "lucide-react";
 import {
   ComposedChart,
   Area,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -192,10 +191,6 @@ export function PerformanceMetricsV2() {
           label: `T${index + 1}`,
           fullLabel: `Trade #${index + 1} (${trade.exitDate})`,
           equity: cum,
-          equityPos: cum >= 0 ? cum : 0,
-          equityNeg: cum < 0 ? cum : 0,
-          equityLinePos: cum >= 0 ? cum : null,
-          equityLineNeg: cum <= 0 ? cum : null,
           drawdown,
           periodPnL: net,
           tradesCount: 1,
@@ -268,10 +263,6 @@ export function PerformanceMetricsV2() {
         label,
         fullLabel: `${label} (${data.count} ${data.count === 1 ? "trade" : "trades"})`,
         equity: cum,
-        equityPos: cum >= 0 ? cum : 0,
-        equityNeg: cum < 0 ? cum : 0,
-        equityLinePos: cum >= 0 ? cum : null,
-        equityLineNeg: cum <= 0 ? cum : null,
         drawdown,
         periodPnL: data.pnl,
         tradesCount: data.count,
@@ -280,28 +271,34 @@ export function PerformanceMetricsV2() {
     });
   }, [closedTrades, equityPnlTimeFrame]);
 
-  // Dual Y-Axis Domains so Drawdown hangs from top (0 -> -maxDD*2.8) and Equity sits cleanly below
-  const { equityDomain, drawdownDomain } = useMemo(() => {
+  // Dual Y-Axis Domains + exact 0-line gradient stop offset for a single continuous Equity curve
+  const { equityDomain, drawdownDomain, zeroStopOffset } = useMemo(() => {
     if (unifiedEquityData.length === 0) {
       return {
         equityDomain: [0, 10000] as [number, number],
         drawdownDomain: [-10000, 0] as [number, number],
+        zeroStopOffset: "100%",
       };
     }
     const equities = unifiedEquityData.map((d) => d.equity);
     const minEq = Math.min(0, ...equities);
     const maxEq = Math.max(0, ...equities);
     const eqSpan = Math.max(1000, maxEq - minEq);
-    const eqTop = maxEq + eqSpan * 0.42;
-    const eqBottom = minEq - eqSpan * 0.08;
+    const eqTop = Math.ceil(maxEq + eqSpan * 0.42);
+    const eqBottom = Math.floor(minEq - eqSpan * 0.08);
+
+    // Exact vertical percentage where y = 0 sits between eqTop (0%) and eqBottom (100%)
+    const zeroRatio = Math.min(1, Math.max(0, eqTop / (eqTop - eqBottom)));
+    const zeroPct = `${(zeroRatio * 100).toFixed(2)}%`;
 
     const minDD = Math.min(0, ...unifiedEquityData.map((d) => d.drawdown));
     const maxAbsDD = Math.max(1000, Math.abs(minDD));
-    const ddBottom = -(maxAbsDD * 2.8);
+    const ddBottom = Math.floor(-(maxAbsDD * 2.8));
 
     return {
-      equityDomain: [Math.floor(eqBottom), Math.ceil(eqTop)] as [number, number],
-      drawdownDomain: [Math.floor(ddBottom), 0] as [number, number],
+      equityDomain: [eqBottom, eqTop] as [number, number],
+      drawdownDomain: [ddBottom, 0] as [number, number],
+      zeroStopOffset: zeroPct,
     };
   }, [unifiedEquityData]);
 
@@ -984,7 +981,7 @@ export function PerformanceMetricsV2() {
               </div>
             </div>
 
-            {/* HERO CARD: Single Chart with Top-Hanging Drawdown + Green/Red Split Equity Curve */}
+            {/* HERO CARD: Single Chart with Top-Hanging Drawdown + Continuous Green/Orange Equity Curve */}
             <Card className={cardSurface}>
               <CardHeader className="pb-3">
                 <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -1000,13 +997,23 @@ export function PerformanceMetricsV2() {
                     {/* Compact Legend Pills */}
                     <div className="flex flex-wrap items-center gap-3.5 text-[11px] mt-1.5">
                       <span className="flex items-center gap-1.5">
+                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500" />
+                        <span
+                          className={
+                            isDark ? "text-zinc-400" : "text-neutral-600"
+                          }
+                        >
+                          Top: Underwater Drawdown
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
                         <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500" />
                         <span
                           className={
                             isDark ? "text-zinc-400" : "text-neutral-600"
                           }
                         >
-                          Net Profit Zone (&gt; ₹0)
+                          Bottom: Net Equity (&gt; ₹0)
                         </span>
                       </span>
                       <span className="flex items-center gap-1.5">
@@ -1016,17 +1023,7 @@ export function PerformanceMetricsV2() {
                             isDark ? "text-zinc-400" : "text-neutral-600"
                           }
                         >
-                          Net Loss Zone (&lt; ₹0)
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500" />
-                        <span
-                          className={
-                            isDark ? "text-zinc-400" : "text-neutral-600"
-                          }
-                        >
-                          Drawdown (hanging from top)
+                          Net Equity (&lt; ₹0)
                         </span>
                       </span>
                     </div>
@@ -1198,9 +1195,23 @@ export function PerformanceMetricsV2() {
                           />
                         </linearGradient>
 
-                        {/* Positive Equity gradient (above ₹0) */}
+                        {/* Continuous Equity Stroke Gradient: Emerald above ₹0, Orange below ₹0 */}
                         <linearGradient
-                          id="v2EquityPosFill"
+                          id="v2EquityStrokeSplit"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop offset="0%" stopColor="#10B981" />
+                          <stop offset={zeroStopOffset} stopColor="#10B981" />
+                          <stop offset={zeroStopOffset} stopColor="#F97316" />
+                          <stop offset="100%" stopColor="#F97316" />
+                        </linearGradient>
+
+                        {/* Continuous Equity Area Fill Gradient anchored to ₹0 */}
+                        <linearGradient
+                          id="v2EquityAreaSplit"
                           x1="0"
                           y1="0"
                           x2="0"
@@ -1209,32 +1220,22 @@ export function PerformanceMetricsV2() {
                           <stop
                             offset="0%"
                             stopColor="#10B981"
-                            stopOpacity={0.24}
+                            stopOpacity={0.22}
                           />
                           <stop
-                            offset="100%"
+                            offset={zeroStopOffset}
                             stopColor="#10B981"
                             stopOpacity={0.02}
                           />
-                        </linearGradient>
-
-                        {/* Negative Equity gradient (below ₹0) */}
-                        <linearGradient
-                          id="v2EquityNegFill"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
                           <stop
-                            offset="0%"
+                            offset={zeroStopOffset}
                             stopColor="#F97316"
-                            stopOpacity={0.04}
+                            stopOpacity={0.03}
                           />
                           <stop
                             offset="100%"
                             stopColor="#F97316"
-                            stopOpacity={0.2}
+                            stopOpacity={0.22}
                           />
                         </linearGradient>
                       </defs>
@@ -1388,6 +1389,12 @@ export function PerformanceMetricsV2() {
                         stroke={isDark ? "#52525b" : "#9ca3af"}
                         strokeDasharray="4 4"
                         strokeWidth={1.25}
+                        label={{
+                          value: "₹0 Breakeven",
+                          position: "insideTopLeft",
+                          fill: isDark ? "#71717a" : "#9ca3af",
+                          fontSize: 10,
+                        }}
                       />
 
                       {phaseBoundaries.map((boundaryIndex, idx) => (
@@ -1436,60 +1443,28 @@ export function PerformanceMetricsV2() {
                         isAnimationActive={false}
                       />
 
-                      {/* Positive Equity Fill (above ₹0) */}
+                      {/* Single Continuous Equity Curve + Area (Green above ₹0, Orange below ₹0) */}
                       <Area
                         yAxisId="equity"
                         type="monotone"
-                        dataKey="equityPos"
+                        dataKey="equity"
                         baseValue={0}
-                        stroke="none"
-                        fill="url(#v2EquityPosFill)"
-                        isAnimationActive={false}
-                      />
-
-                      {/* Negative Equity Fill (below ₹0) */}
-                      <Area
-                        yAxisId="equity"
-                        type="monotone"
-                        dataKey="equityNeg"
-                        baseValue={0}
-                        stroke="none"
-                        fill="url(#v2EquityNegFill)"
-                        isAnimationActive={false}
-                      />
-
-                      {/* Positive Equity Line (Emerald above ₹0) */}
-                      <Line
-                        yAxisId="equity"
-                        type="monotone"
-                        dataKey="equityLinePos"
-                        stroke="#10B981"
+                        stroke="url(#v2EquityStrokeSplit)"
                         strokeWidth={2.5}
+                        fill="url(#v2EquityAreaSplit)"
                         dot={false}
-                        connectNulls={false}
-                        activeDot={{
-                          r: 5,
-                          fill: "#10B981",
-                          stroke: "#ffffff",
-                          strokeWidth: 2,
-                        }}
-                        isAnimationActive={false}
-                      />
-
-                      {/* Negative Equity Line (Orange/Coral below ₹0) */}
-                      <Line
-                        yAxisId="equity"
-                        type="monotone"
-                        dataKey="equityLineNeg"
-                        stroke="#F97316"
-                        strokeWidth={2.5}
-                        dot={false}
-                        connectNulls={false}
-                        activeDot={{
-                          r: 5,
-                          fill: "#F97316",
-                          stroke: "#ffffff",
-                          strokeWidth: 2,
+                        activeDot={(props: any) => {
+                          const isPos = (props.payload?.equity ?? 0) >= 0;
+                          return (
+                            <circle
+                              cx={props.cx}
+                              cy={props.cy}
+                              r={5}
+                              fill={isPos ? "#10B981" : "#F97316"}
+                              stroke="#ffffff"
+                              strokeWidth={2}
+                            />
+                          );
                         }}
                         isAnimationActive={false}
                       />
