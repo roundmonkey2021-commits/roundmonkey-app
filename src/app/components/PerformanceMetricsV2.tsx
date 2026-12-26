@@ -1,14 +1,28 @@
 import { useState, useMemo, useEffect } from "react";
 import { Download } from "lucide-react";
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  ReferenceLine,
+  ReferenceArea,
+} from "recharts";
 import { useTheme } from "../hooks/useTheme";
 import { useTrades } from "../hooks/useTrades";
 import { useAuth } from "../contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { calculatePnL } from "../utils/tradeCalculations";
-import { getUniquePhases, filterTradesByPhases } from "../utils/phaseUtils";
+import {
+  getUniquePhases,
+  filterTradesByPhases,
+  parsePhaseLabel,
+} from "../utils/phaseUtils";
 import { PhaseFilter } from "./performance-metrics/PhaseFilter";
-import { SynchronizedEquityDrawdownChart } from "./performance-metrics/overview/SynchronizedEquityDrawdownChart";
 import { PnLPerTradeChart } from "./performance-metrics/overview/PnLPerTradeChart";
 import { AvgPointsPerLotChart } from "./performance-metrics/overview/AvgPointsPerLotChart";
 import { PnLDistributionChart } from "./performance-metrics/overview/PnLDistributionChart";
@@ -59,6 +73,18 @@ const formatIndianCurrency = (num: number): string => {
   const lastThree = intPart.slice(-3);
   const remaining = intPart.slice(0, -3);
   return remaining.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + lastThree;
+};
+
+const formatAxisCurrency = (num: number): string => {
+  if (num === 0) return "0";
+  const absNum = Math.abs(num);
+  if (absNum >= 100000) {
+    return `${num < 0 ? "-" : ""}${(absNum / 100000).toFixed(1)}L`;
+  }
+  if (absNum >= 1000) {
+    return `${num < 0 ? "-" : ""}${(absNum / 1000).toFixed(0)}K`;
+  }
+  return num.toString();
 };
 
 export function PerformanceMetricsV2() {
@@ -141,6 +167,174 @@ export function PerformanceMetricsV2() {
     dateRangeFilter,
     statusFilter,
   ]);
+
+  // Unified Equity Curve & Underwater Drawdown Chart Series
+  const unifiedEquityData = useMemo(() => {
+    const sorted = [...closedTrades]
+      .filter((t) => t.exitDate && t.exitPremium !== undefined && t.exitPremium !== null)
+      .sort((a, b) => getTradeSortTimestamp(a) - getTradeSortTimestamp(b));
+
+    if (sorted.length === 0) return [];
+
+    if (equityPnlTimeFrame === "trades") {
+      let cum = 0;
+      let peak = 0;
+      return sorted.map((trade, index) => {
+        const net = (calculatePnL(trade) || 0) - (trade.charges ?? 0);
+        cum += net;
+        if (cum > peak) peak = cum;
+        const drawdown = cum - peak; // <= 0
+        return {
+          label: `T${index + 1}`,
+          fullLabel: `Trade #${index + 1} (${trade.exitDate})`,
+          equity: cum,
+          drawdown,
+          periodPnL: net,
+          tradesCount: 1,
+          phase: trade.phase || "Unknown",
+        };
+      });
+    }
+
+    const buckets = new Map<
+      string,
+      { pnl: number; count: number; phases: Set<string> }
+    >();
+
+    sorted.forEach((trade) => {
+      if (!trade.exitDate) return;
+      const d = new Date(trade.exitDate);
+      if (isNaN(d.getTime())) return;
+
+      let key = "";
+      if (equityPnlTimeFrame === "daily") {
+        key = d.toISOString().split("T")[0];
+      } else if (equityPnlTimeFrame === "weekly") {
+        const ws = new Date(d);
+        ws.setDate(d.getDate() - d.getDay());
+        key = ws.toISOString().split("T")[0];
+      } else {
+        key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      }
+
+      if (!buckets.has(key)) {
+        buckets.set(key, { pnl: 0, count: 0, phases: new Set() });
+      }
+      const entry = buckets.get(key)!;
+      entry.pnl += (calculatePnL(trade) || 0) - (trade.charges ?? 0);
+      entry.count += 1;
+      if (trade.phase) entry.phases.add(trade.phase);
+    });
+
+    const ordered = Array.from(buckets.entries()).sort((a, b) =>
+      a[0].localeCompare(b[0]),
+    );
+
+    let cum = 0;
+    let peak = 0;
+    return ordered.map(([key, data]) => {
+      cum += data.pnl;
+      if (cum > peak) peak = cum;
+      const drawdown = cum - peak;
+
+      let label = key;
+      if (equityPnlTimeFrame === "daily" || equityPnlTimeFrame === "weekly") {
+        label = new Date(key).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+        });
+      } else {
+        const [y, m] = key.split("-");
+        label = new Date(parseInt(y), parseInt(m) - 1).toLocaleDateString(
+          "en-IN",
+          { month: "short", year: "2-digit" },
+        );
+      }
+
+      const phase =
+        data.phases.size > 0
+          ? Array.from(data.phases)[data.phases.size - 1]
+          : "Unknown";
+
+      return {
+        label,
+        fullLabel: `${label} (${data.count} ${data.count === 1 ? "trade" : "trades"})`,
+        equity: cum,
+        drawdown,
+        periodPnL: data.pnl,
+        tradesCount: data.count,
+        phase,
+      };
+    });
+  }, [closedTrades, equityPnlTimeFrame]);
+
+  // Phase segments for subtle background bands & boundary markers
+  const { phaseSegments, phaseBoundaries } = useMemo(() => {
+    const segments: {
+      phase: string;
+      startIndex: number;
+      endIndex: number;
+      label: string;
+    }[] = [];
+    const boundaries: number[] = [];
+
+    if (unifiedEquityData.length === 0) {
+      return { phaseSegments: segments, phaseBoundaries: boundaries };
+    }
+
+    let currentPhase = unifiedEquityData[0].phase;
+    let segmentStart = 0;
+
+    for (let i = 1; i < unifiedEquityData.length; i++) {
+      if (unifiedEquityData[i].phase !== currentPhase) {
+        segments.push({
+          phase: currentPhase,
+          startIndex: segmentStart,
+          endIndex: i - 1,
+          label: parsePhaseLabel(currentPhase),
+        });
+        boundaries.push(i);
+        currentPhase = unifiedEquityData[i].phase;
+        segmentStart = i;
+      }
+    }
+
+    segments.push({
+      phase: currentPhase,
+      startIndex: segmentStart,
+      endIndex: unifiedEquityData.length - 1,
+      label: parsePhaseLabel(currentPhase),
+    });
+
+    return { phaseSegments: segments, phaseBoundaries: boundaries };
+  }, [unifiedEquityData]);
+
+  const worstDrawdownIndex = useMemo(() => {
+    if (unifiedEquityData.length === 0) return -1;
+    return unifiedEquityData.reduce(
+      (minIdx, curr, idx, arr) =>
+        curr.drawdown < arr[minIdx].drawdown ? idx : minIdx,
+      0,
+    );
+  }, [unifiedEquityData]);
+
+  const equityXAxisInterval = useMemo(() => {
+    const len = unifiedEquityData.length;
+    if (len <= 0) return 0;
+    if (equityPnlTimeFrame === "trades") {
+      if (len <= 30) return 2;
+      if (len <= 60) return 5;
+      if (len <= 120) return 10;
+      return 15;
+    }
+    if (equityPnlTimeFrame === "daily") {
+      if (len <= 15) return 1;
+      if (len <= 30) return 3;
+      if (len <= 60) return 5;
+      return 7;
+    }
+    return len <= 12 ? 0 : 1;
+  }, [unifiedEquityData.length, equityPnlTimeFrame]);
 
   // Core KPI Calculations (reacts dynamically to Phase / Date / Status filters)
   const kpis = useMemo(() => {
@@ -745,7 +939,7 @@ export function PerformanceMetricsV2() {
               </div>
             </div>
 
-            {/* HERO CARD: Equity Curve & Underwater Drawdown */}
+            {/* HERO CARD: Unified Single-Canvas Equity Curve & Underwater Drawdown */}
             <Card className={cardSurface}>
               <CardHeader className="pb-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -806,18 +1000,280 @@ export function PerformanceMetricsV2() {
                 </div>
               </CardHeader>
               <CardContent className="pt-0 pb-5">
-                <div
-                  className={`rounded-xl overflow-hidden border ${
-                    isDark ? "border-zinc-800" : "border-neutral-200"
-                  }`}
-                >
-                  <SynchronizedEquityDrawdownChart
-                    trades={closedTrades}
-                    isDark={isDark}
-                    timeFrame={equityPnlTimeFrame}
-                    sharedHoverIndex={sharedHoverIndex}
-                    setSharedHoverIndex={setSharedHoverIndex}
-                  />
+                {phaseSegments.length > 1 && (
+                  <div className="flex mb-2 px-1">
+                    {phaseSegments.map((segment, idx) => {
+                      const widthPercent =
+                        ((segment.endIndex - segment.startIndex + 1) /
+                          unifiedEquityData.length) *
+                        100;
+                      return (
+                        <div
+                          key={idx}
+                          className={`text-center px-2 py-1 text-[11px] font-medium truncate ${
+                            idx % 2 === 0
+                              ? isDark
+                                ? "bg-zinc-800/40 text-zinc-400"
+                                : "bg-neutral-100/70 text-neutral-600"
+                              : isDark
+                                ? "bg-zinc-900 text-zinc-500"
+                                : "bg-neutral-50 text-neutral-500"
+                          }`}
+                          style={{ width: `${widthPercent}%` }}
+                        >
+                          {segment.label}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="h-[340px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={unifiedEquityData}
+                      margin={{ top: 12, right: 24, left: 6, bottom: 4 }}
+                      syncId="performanceCharts"
+                      onMouseMove={(e: any) => {
+                        if (e && e.activeTooltipIndex !== undefined) {
+                          setSharedHoverIndex(e.activeTooltipIndex);
+                        }
+                      }}
+                      onMouseLeave={() => setSharedHoverIndex(null)}
+                    >
+                      <defs>
+                        <linearGradient
+                          id="v2EquityFill"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor="#10B981"
+                            stopOpacity={0.28}
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor="#10B981"
+                            stopOpacity={0.02}
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id="v2DrawdownFill"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor="#EF4444"
+                            stopOpacity={0.06}
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor="#EF4444"
+                            stopOpacity={0.32}
+                          />
+                        </linearGradient>
+                      </defs>
+
+                      {phaseSegments.length > 1 &&
+                        phaseSegments.map((segment, idx) => (
+                          <ReferenceArea
+                            key={`v2-phase-bg-${idx}`}
+                            x1={unifiedEquityData[segment.startIndex]?.label}
+                            x2={unifiedEquityData[segment.endIndex]?.label}
+                            fill={
+                              idx % 2 === 0
+                                ? isDark
+                                  ? "#52525b"
+                                  : "#e5e7eb"
+                                : "transparent"
+                            }
+                            fillOpacity={0.06}
+                          />
+                        ))}
+
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke={isDark ? "#27272a" : "#e5e5e5"}
+                        opacity={0.45}
+                        vertical={false}
+                      />
+
+                      <XAxis
+                        dataKey="label"
+                        stroke={isDark ? "#71717a" : "#a3a3a3"}
+                        style={{ fontSize: "10px" }}
+                        interval={equityXAxisInterval}
+                        tick={{ fill: isDark ? "#a1a1aa" : "#737373" }}
+                      />
+
+                      <YAxis
+                        stroke={isDark ? "#71717a" : "#a3a3a3"}
+                        style={{ fontSize: "10px" }}
+                        tickFormatter={formatAxisCurrency}
+                        width={60}
+                        tick={{ fill: isDark ? "#a1a1aa" : "#737373" }}
+                      />
+
+                      <Tooltip
+                        content={({ active, payload }) => {
+                          if (!active || !payload || !payload.length) {
+                            return null;
+                          }
+                          const d = payload[0].payload;
+                          return (
+                            <div
+                              className={`p-3 rounded-xl border shadow-lg text-xs space-y-1.5 ${
+                                isDark
+                                  ? "bg-zinc-900 border-zinc-700 text-zinc-100"
+                                  : "bg-white border-neutral-200 text-neutral-900"
+                              }`}
+                            >
+                              <p className="font-semibold">{d.fullLabel}</p>
+                              <div className="flex items-center justify-between gap-5">
+                                <span
+                                  className={
+                                    isDark
+                                      ? "text-zinc-400"
+                                      : "text-neutral-500"
+                                  }
+                                >
+                                  {equityPnlTimeFrame === "trades"
+                                    ? "Trade P&L:"
+                                    : "Period P&L:"}
+                                </span>
+                                <span
+                                  className={`font-semibold tabular-nums ${
+                                    d.periodPnL >= 0
+                                      ? "text-emerald-500"
+                                      : "text-red-500"
+                                  }`}
+                                >
+                                  {d.periodPnL >= 0 ? "+" : "-"}₹
+                                  {formatIndianCurrency(d.periodPnL)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-5">
+                                <span
+                                  className={
+                                    isDark
+                                      ? "text-zinc-400"
+                                      : "text-neutral-500"
+                                  }
+                                >
+                                  Cumulative Equity:
+                                </span>
+                                <span
+                                  className={`font-semibold tabular-nums ${
+                                    d.equity >= 0
+                                      ? "text-emerald-500"
+                                      : "text-red-500"
+                                  }`}
+                                >
+                                  {d.equity >= 0 ? "+" : "-"}₹
+                                  {formatIndianCurrency(d.equity)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-5">
+                                <span
+                                  className={
+                                    isDark
+                                      ? "text-zinc-400"
+                                      : "text-neutral-500"
+                                  }
+                                >
+                                  Drawdown:
+                                </span>
+                                <span
+                                  className={`font-semibold tabular-nums ${
+                                    d.drawdown === 0
+                                      ? "text-emerald-500"
+                                      : "text-red-500"
+                                  }`}
+                                >
+                                  {d.drawdown === 0
+                                    ? "₹0"
+                                    : `-₹${formatIndianCurrency(d.drawdown)}`}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        }}
+                      />
+
+                      {/* Shared Zero Baseline */}
+                      <ReferenceLine
+                        y={0}
+                        stroke={isDark ? "#52525b" : "#9ca3af"}
+                        strokeWidth={1.25}
+                      />
+
+                      {phaseBoundaries.map((boundaryIndex, idx) => (
+                        <ReferenceLine
+                          key={`v2-phase-line-${idx}`}
+                          x={unifiedEquityData[boundaryIndex]?.label}
+                          stroke="#9CA3AF"
+                          strokeWidth={1}
+                          strokeDasharray="4 4"
+                          opacity={0.5}
+                        />
+                      ))}
+
+                      {/* Equity Curve (Top / Emerald) */}
+                      <Area
+                        type="monotone"
+                        dataKey="equity"
+                        stroke="#10B981"
+                        strokeWidth={2.25}
+                        fill="url(#v2EquityFill)"
+                        dot={false}
+                        activeDot={{
+                          r: 5,
+                          fill: "#10B981",
+                          stroke: "#ffffff",
+                          strokeWidth: 2,
+                        }}
+                        isAnimationActive={false}
+                      />
+
+                      {/* Underwater Drawdown (Bottom / Crimson) */}
+                      <Area
+                        type="monotone"
+                        dataKey="drawdown"
+                        stroke="#EF4444"
+                        strokeWidth={1.75}
+                        fill="url(#v2DrawdownFill)"
+                        dot={(props: any) => {
+                          if (props.index === worstDrawdownIndex) {
+                            return (
+                              <circle
+                                key={`v2-max-dd-${props.index}`}
+                                cx={props.cx}
+                                cy={props.cy}
+                                r={5}
+                                fill="#DC2626"
+                                stroke="#ffffff"
+                                strokeWidth={2}
+                              />
+                            );
+                          }
+                          return <g key={`v2-dd-empty-${props.index}`} />;
+                        }}
+                        activeDot={{
+                          r: 4.5,
+                          fill: "#EF4444",
+                          stroke: "#ffffff",
+                          strokeWidth: 2,
+                        }}
+                        isAnimationActive={false}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
                 </div>
               </CardContent>
             </Card>
