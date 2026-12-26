@@ -9,11 +9,17 @@ interface SetupLeaderboardProps {
   onSetupClick: (setup: string) => void;
 }
 
-type SortKey = keyof SetupMetrics;
+type SortKey = keyof SetupMetrics | 'totalPnL';
 
 export function SetupLeaderboard({ metrics, isDark, formatIndianCurrency, onSetupClick }: SetupLeaderboardProps) {
   const [sortColumn, setSortColumn] = useState<SortKey>('trades');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const getTotalPnL = (setup: SetupMetrics): number => {
+    return typeof (setup as any).totalPnL === 'number'
+      ? (setup as any).totalPnL
+      : setup.avgPnL * setup.trades;
+  };
 
   const handleSort = (column: SortKey) => {
     if (sortColumn === column) {
@@ -25,6 +31,12 @@ export function SetupLeaderboard({ metrics, isDark, formatIndianCurrency, onSetu
   };
 
   const sortedMetrics = [...metrics].sort((a, b) => {
+    if (sortColumn === 'totalPnL') {
+      const aTotal = getTotalPnL(a);
+      const bTotal = getTotalPnL(b);
+      return sortDirection === 'asc' ? aTotal - bTotal : bTotal - aTotal;
+    }
+
     const aValue = a[sortColumn];
     const bValue = b[sortColumn];
 
@@ -59,7 +71,6 @@ export function SetupLeaderboard({ metrics, isDark, formatIndianCurrency, onSetu
     if (pnls.length === 0) return null;
 
     const max = Math.max(...pnls.map(Math.abs));
-    const barWidth = 100 / pnls.length;
 
     return (
       <div className="flex items-end gap-[1px] h-8 w-24">
@@ -107,6 +118,12 @@ export function SetupLeaderboard({ metrics, isDark, formatIndianCurrency, onSetu
                   onClick={() => handleSort('trades')}
                 >
                   Trades {getSortIcon('trades') && <span className="ml-1">{getSortIcon('trades')}</span>}
+                </th>
+                <th
+                  className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
+                  onClick={() => handleSort('totalPnL')}
+                >
+                  Total P&amp;L {getSortIcon('totalPnL') && <span className="ml-1">{getSortIcon('totalPnL')}</span>}
                 </th>
                 <th
                   className={`text-right py-3 px-3 text-xs uppercase tracking-widest font-semibold ${isDark ? 'text-zinc-400' : 'text-neutral-600'} cursor-pointer hover:${isDark ? 'text-zinc-300' : 'text-neutral-700'} transition-colors`}
@@ -183,71 +200,77 @@ export function SetupLeaderboard({ metrics, isDark, formatIndianCurrency, onSetu
               {sortedMetrics.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={14}
+                    colSpan={15}
                     className={`text-center py-8 text-sm ${isDark ? 'text-zinc-600' : 'text-neutral-400'}`}
                   >
                     No setup data available
                   </td>
                 </tr>
               ) : (
-                sortedMetrics.map((setup, idx) => (
-                  <tr
-                    key={`${setup.setup}-${idx}`}
-                    className={`border-b ${isDark ? 'border-zinc-800' : 'border-neutral-100'} ${
-                      idx % 2 === 0
-                        ? isDark
-                          ? 'bg-zinc-900'
-                          : 'bg-white'
-                        : isDark
-                        ? 'bg-zinc-900/50'
-                        : 'bg-neutral-50/50'
-                    } hover:${isDark ? 'bg-zinc-800' : 'bg-neutral-100'} cursor-pointer transition-colors`}
-                    onClick={() => onSetupClick(setup.setup)}
-                  >
-                    <td className={`py-3 px-3 text-sm font-semibold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
-                      {setup.setup}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                      {setup.trades}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right font-medium ${setup.winRate >= 50 ? 'text-green-600' : 'text-orange-600'}`}>
-                      {setup.winRate.toFixed(1)}%
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right font-medium ${setup.avgPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {setup.avgPnL >= 0 ? '+' : ''}₹{formatIndianCurrency(setup.avgPnL)}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${setup.avgPointsNet >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {setup.avgPointsNet >= 0 ? '+' : ''}{setup.avgPointsNet.toFixed(2)}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-green-400' : 'text-green-600'}`}>
-                      +{setup.avgPointsWin.toFixed(2)}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-red-400' : 'text-red-600'}`}>
-                      {setup.avgPointsLoss.toFixed(2)}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-green-400' : 'text-green-600'}`}>
-                      ₹{formatIndianCurrency(setup.avgWin)}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-red-400' : 'text-red-600'}`}>
-                      ₹{formatIndianCurrency(Math.abs(setup.avgLoss))}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${setup.profitFactor >= 1 ? 'text-green-600' : 'text-red-600'}`}>
-                      {setup.profitFactor === Infinity ? '∞' : setup.profitFactor.toFixed(2)}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${setup.expectancy >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      ₹{formatIndianCurrency(Math.abs(setup.expectancy))}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
-                      {formatHoldTime(setup.avgHoldTime)}
-                    </td>
-                    <td className={`py-3 px-3 text-sm text-right ${setup.plannedRate >= 70 ? 'text-green-600' : setup.plannedRate >= 50 ? 'text-orange-600' : 'text-red-600'}`}>
-                      {setup.plannedRate.toFixed(1)}%
-                    </td>
-                    <td className="py-3 px-3 flex justify-center">
-                      {renderMiniChart(setup.last10Trades)}
-                    </td>
-                  </tr>
-                ))
+                sortedMetrics.map((setup, idx) => {
+                  const totalPnL = getTotalPnL(setup);
+                  return (
+                    <tr
+                      key={`${setup.setup}-${idx}`}
+                      className={`border-b ${isDark ? 'border-zinc-800' : 'border-neutral-100'} ${
+                        idx % 2 === 0
+                          ? isDark
+                            ? 'bg-zinc-900'
+                            : 'bg-white'
+                          : isDark
+                          ? 'bg-zinc-900/50'
+                          : 'bg-neutral-50/50'
+                      } hover:${isDark ? 'bg-zinc-800' : 'bg-neutral-100'} cursor-pointer transition-colors`}
+                      onClick={() => onSetupClick(setup.setup)}
+                    >
+                      <td className={`py-3 px-3 text-sm font-semibold ${isDark ? 'text-zinc-100' : 'text-neutral-900'}`}>
+                        {setup.setup}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                        {setup.trades}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right font-semibold tabular-nums ${totalPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {totalPnL >= 0 ? '+' : ''}₹{formatIndianCurrency(totalPnL)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right font-medium ${setup.winRate >= 50 ? 'text-green-600' : 'text-orange-600'}`}>
+                        {setup.winRate.toFixed(1)}%
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right font-medium ${setup.avgPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {setup.avgPnL >= 0 ? '+' : ''}₹{formatIndianCurrency(setup.avgPnL)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${setup.avgPointsNet >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {setup.avgPointsNet >= 0 ? '+' : ''}{setup.avgPointsNet.toFixed(2)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-green-400' : 'text-green-600'}`}>
+                        +{setup.avgPointsWin.toFixed(2)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-red-400' : 'text-red-600'}`}>
+                        {setup.avgPointsLoss.toFixed(2)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-green-400' : 'text-green-600'}`}>
+                        ₹{formatIndianCurrency(setup.avgWin)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-red-400' : 'text-red-600'}`}>
+                        ₹{formatIndianCurrency(Math.abs(setup.avgLoss))}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${setup.profitFactor >= 1 ? 'text-green-600' : 'text-red-600'}`}>
+                        {setup.profitFactor === Infinity ? '∞' : setup.profitFactor.toFixed(2)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${setup.expectancy >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        ₹{formatIndianCurrency(Math.abs(setup.expectancy))}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${isDark ? 'text-zinc-300' : 'text-neutral-700'}`}>
+                        {formatHoldTime(setup.avgHoldTime)}
+                      </td>
+                      <td className={`py-3 px-3 text-sm text-right ${setup.plannedRate >= 70 ? 'text-green-600' : setup.plannedRate >= 50 ? 'text-orange-600' : 'text-red-600'}`}>
+                        {setup.plannedRate.toFixed(1)}%
+                      </td>
+                      <td className="py-3 px-3 flex justify-center">
+                        {renderMiniChart(setup.last10Trades)}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
