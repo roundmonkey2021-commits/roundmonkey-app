@@ -1,8 +1,9 @@
 import { useState, useMemo, useEffect } from "react";
 import { Download } from "lucide-react";
 import {
-  AreaChart,
+  ComposedChart,
   Area,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -168,10 +169,13 @@ export function PerformanceMetricsV2() {
     statusFilter,
   ]);
 
-  // Unified Equity Curve & Underwater Drawdown Chart Series
+  // Unified Equity Curve & Top-Hanging Underwater Drawdown Series (Net of Charges)
   const unifiedEquityData = useMemo(() => {
     const sorted = [...closedTrades]
-      .filter((t) => t.exitDate && t.exitPremium !== undefined && t.exitPremium !== null)
+      .filter(
+        (t) =>
+          t.exitDate && t.exitPremium !== undefined && t.exitPremium !== null,
+      )
       .sort((a, b) => getTradeSortTimestamp(a) - getTradeSortTimestamp(b));
 
     if (sorted.length === 0) return [];
@@ -188,6 +192,10 @@ export function PerformanceMetricsV2() {
           label: `T${index + 1}`,
           fullLabel: `Trade #${index + 1} (${trade.exitDate})`,
           equity: cum,
+          equityPos: cum >= 0 ? cum : 0,
+          equityNeg: cum < 0 ? cum : 0,
+          equityLinePos: cum >= 0 ? cum : null,
+          equityLineNeg: cum <= 0 ? cum : null,
           drawdown,
           periodPnL: net,
           tradesCount: 1,
@@ -260,6 +268,10 @@ export function PerformanceMetricsV2() {
         label,
         fullLabel: `${label} (${data.count} ${data.count === 1 ? "trade" : "trades"})`,
         equity: cum,
+        equityPos: cum >= 0 ? cum : 0,
+        equityNeg: cum < 0 ? cum : 0,
+        equityLinePos: cum >= 0 ? cum : null,
+        equityLineNeg: cum <= 0 ? cum : null,
         drawdown,
         periodPnL: data.pnl,
         tradesCount: data.count,
@@ -267,6 +279,31 @@ export function PerformanceMetricsV2() {
       };
     });
   }, [closedTrades, equityPnlTimeFrame]);
+
+  // Dual Y-Axis Domains so Drawdown hangs from top (0 -> -maxDD*2.8) and Equity sits cleanly below
+  const { equityDomain, drawdownDomain } = useMemo(() => {
+    if (unifiedEquityData.length === 0) {
+      return {
+        equityDomain: [0, 10000] as [number, number],
+        drawdownDomain: [-10000, 0] as [number, number],
+      };
+    }
+    const equities = unifiedEquityData.map((d) => d.equity);
+    const minEq = Math.min(0, ...equities);
+    const maxEq = Math.max(0, ...equities);
+    const eqSpan = Math.max(1000, maxEq - minEq);
+    const eqTop = maxEq + eqSpan * 0.42;
+    const eqBottom = minEq - eqSpan * 0.08;
+
+    const minDD = Math.min(0, ...unifiedEquityData.map((d) => d.drawdown));
+    const maxAbsDD = Math.max(1000, Math.abs(minDD));
+    const ddBottom = -(maxAbsDD * 2.8);
+
+    return {
+      equityDomain: [Math.floor(eqBottom), Math.ceil(eqTop)] as [number, number],
+      drawdownDomain: [Math.floor(ddBottom), 0] as [number, number],
+    };
+  }, [unifiedEquityData]);
 
   // Phase segments for subtle background bands & boundary markers
   const { phaseSegments, phaseBoundaries } = useMemo(() => {
@@ -392,8 +429,6 @@ export function PerformanceMetricsV2() {
       if (dd > maxDD) maxDD = dd;
     });
     const currentDD = Math.max(0, peak - cum);
-    const currentDDPct = peak > 0 ? (currentDD / peak) * 100 : 0;
-    const maxDDPct = peak > 0 ? (maxDD / peak) * 100 : 0;
 
     // Best / Worst based on selected Frame
     let best = 0;
@@ -444,9 +479,7 @@ export function PerformanceMetricsV2() {
       peakEquity: peak,
       currentEquity: cum,
       currentDD,
-      currentDDPct,
       maxDD,
-      maxDDPct,
       best,
       worst,
     };
@@ -524,19 +557,31 @@ export function PerformanceMetricsV2() {
         {/* Top Header + Compact Toolbar */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1
-              className={`text-2xl font-bold tracking-tight ${
-                isDark ? "text-zinc-100" : "text-neutral-900"
-              }`}
-            >
-              Performance Metrics
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1
+                className={`text-2xl font-bold tracking-tight ${
+                  isDark ? "text-zinc-100" : "text-neutral-900"
+                }`}
+              >
+                Performance Metrics
+              </h1>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                  isDark
+                    ? "bg-zinc-900 border-zinc-800 text-zinc-300"
+                    : "bg-white border-neutral-200 text-neutral-600"
+                }`}
+              >
+                Net of charges
+              </span>
+            </div>
             <p
               className={`text-xs mt-1 ${
                 isDark ? "text-zinc-400" : "text-neutral-500"
               }`}
             >
-              Comprehensive analytics of your trading performance
+              Comprehensive analytics of your trading performance (all figures
+              after brokerage &amp; taxes)
             </p>
           </div>
 
@@ -633,7 +678,7 @@ export function PerformanceMetricsV2() {
                     isDark ? "text-zinc-400" : "text-neutral-500"
                   }`}
                 >
-                  Net P&L
+                  Net P&amp;L
                 </p>
                 <p
                   className={`text-2xl font-bold tracking-tight tabular-nums ${
@@ -705,7 +750,7 @@ export function PerformanceMetricsV2() {
                     isDark ? "text-emerald-400" : "text-[#16A34A]"
                   }`}
                 >
-                  → {kpis.winCount}W / {kpis.lossCount}L
+                  → {kpis.winCount}W / {kpis.lossCount}L (net)
                 </p>
               </div>
 
@@ -739,9 +784,9 @@ export function PerformanceMetricsV2() {
                   }`}
                 >
                   {kpis.profitFactor >= 1.5
-                    ? "Strong edge"
+                    ? "Strong net edge"
                     : kpis.profitFactor >= 1
-                      ? "Above breakeven"
+                      ? "Above 1.00 breakeven"
                       : "Below 1.00 breakeven"}
                 </p>
               </div>
@@ -808,8 +853,8 @@ export function PerformanceMetricsV2() {
                   }`}
                 >
                   {kpis.currentDD === 0
-                    ? "At equity peak"
-                    : `${kpis.currentDDPct.toFixed(1)}% below peak`}
+                    ? "At all-time equity peak"
+                    : `Drop from +₹${formatIndianCurrency(kpis.peakEquity)} peak`}
                 </p>
               </div>
 
@@ -830,13 +875,11 @@ export function PerformanceMetricsV2() {
                   -₹{formatIndianCurrency(kpis.maxDD)}
                 </p>
                 <p
-                  className={`mt-2 text-[11px] tabular-nums ${
+                  className={`mt-2 text-[11px] ${
                     isDark ? "text-zinc-400" : "text-neutral-500"
                   }`}
                 >
-                  {kpis.peakEquity > 0
-                    ? `${kpis.maxDDPct.toFixed(1)}% peak-to-trough`
-                    : "Peak-to-trough drop"}
+                  Largest peak-to-trough fall
                 </p>
               </div>
 
@@ -889,13 +932,15 @@ export function PerformanceMetricsV2() {
                     isDark ? "text-zinc-400" : "text-neutral-500"
                   }`}
                 >
-                  Range spread: ₹
+                  Net spread: ₹
                   {formatIndianCurrency(Math.abs(kpis.best - kpis.worst))}
                 </p>
               </div>
 
               {/* 8. Total Trades + Win/Loss Proportion Bar */}
-              <div className={`${cardSurface} p-4 flex flex-col justify-between`}>
+              <div
+                className={`${cardSurface} p-4 flex flex-col justify-between`}
+              >
                 <div>
                   <p
                     className={`text-xs font-medium mb-1.5 ${
@@ -939,42 +984,86 @@ export function PerformanceMetricsV2() {
               </div>
             </div>
 
-            {/* HERO CARD: Unified Single-Canvas Equity Curve & Underwater Drawdown */}
+            {/* HERO CARD: Single Chart with Top-Hanging Drawdown + Green/Red Split Equity Curve */}
             <Card className={cardSurface}>
               <CardHeader className="pb-3">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  <CardTitle
-                    className={`text-base font-semibold ${
-                      isDark ? "text-zinc-100" : "text-neutral-900"
-                    }`}
-                  >
-                    Equity Curve & Underwater Drawdown
-                  </CardTitle>
+                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                  <div>
+                    <CardTitle
+                      className={`text-base font-semibold ${
+                        isDark ? "text-zinc-100" : "text-neutral-900"
+                      }`}
+                    >
+                      Equity Curve &amp; Underwater Drawdown
+                    </CardTitle>
 
-                  {/* Top-Right Peak / Current / Max Drawdown Callouts */}
-                  <div className="flex flex-wrap items-center gap-5 text-xs tabular-nums">
-                    <div>
-                      <span
-                        className={`block text-[10px] uppercase tracking-wider ${
-                          isDark ? "text-zinc-400" : "text-neutral-500"
-                        }`}
-                      >
-                        Peak
+                    {/* Compact Legend Pills */}
+                    <div className="flex flex-wrap items-center gap-3.5 text-[11px] mt-1.5">
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                        <span
+                          className={
+                            isDark ? "text-zinc-400" : "text-neutral-600"
+                          }
+                        >
+                          Net Profit Zone (&gt; ₹0)
+                        </span>
                       </span>
-                      <span className="font-bold text-emerald-500">
-                        +₹{formatIndianCurrency(kpis.peakEquity)}
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-orange-500" />
+                        <span
+                          className={
+                            isDark ? "text-zinc-400" : "text-neutral-600"
+                          }
+                        >
+                          Net Loss Zone (&lt; ₹0)
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500" />
+                        <span
+                          className={
+                            isDark ? "text-zinc-400" : "text-neutral-600"
+                          }
+                        >
+                          Drawdown (hanging from top)
+                        </span>
                       </span>
                     </div>
+                  </div>
+
+                  {/* Top-Right 4 Self-Explanatory Callouts with Micro-Subtitles */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 text-xs tabular-nums">
                     <div>
                       <span
-                        className={`block text-[10px] uppercase tracking-wider ${
+                        className={`block text-[10px] font-semibold uppercase tracking-wider ${
                           isDark ? "text-zinc-400" : "text-neutral-500"
                         }`}
                       >
-                        Current
+                        Peak Equity
+                      </span>
+                      <span className="font-bold text-sm text-emerald-500">
+                        +₹{formatIndianCurrency(kpis.peakEquity)}
                       </span>
                       <span
-                        className={`font-bold ${
+                        className={`block text-[10px] ${
+                          isDark ? "text-zinc-500" : "text-neutral-400"
+                        }`}
+                      >
+                        Highest net equity
+                      </span>
+                    </div>
+
+                    <div>
+                      <span
+                        className={`block text-[10px] font-semibold uppercase tracking-wider ${
+                          isDark ? "text-zinc-400" : "text-neutral-500"
+                        }`}
+                      >
+                        Current Equity
+                      </span>
+                      <span
+                        className={`font-bold text-sm ${
                           kpis.currentEquity >= 0
                             ? "text-emerald-500"
                             : "text-red-500"
@@ -983,17 +1072,64 @@ export function PerformanceMetricsV2() {
                         {kpis.currentEquity >= 0 ? "+" : "-"}₹
                         {formatIndianCurrency(kpis.currentEquity)}
                       </span>
+                      <span
+                        className={`block text-[10px] ${
+                          isDark ? "text-zinc-500" : "text-neutral-400"
+                        }`}
+                      >
+                        {kpis.currentEquity >= 0
+                          ? "Cumulative net profit"
+                          : "Cumulative net loss"}
+                      </span>
                     </div>
+
                     <div>
                       <span
-                        className={`block text-[10px] uppercase tracking-wider ${
+                        className={`block text-[10px] font-semibold uppercase tracking-wider ${
+                          isDark ? "text-zinc-400" : "text-neutral-500"
+                        }`}
+                      >
+                        Current Drawdown
+                      </span>
+                      <span
+                        className={`font-bold text-sm ${
+                          kpis.currentDD === 0
+                            ? "text-emerald-500"
+                            : "text-red-500"
+                        }`}
+                      >
+                        {kpis.currentDD === 0
+                          ? "₹0"
+                          : `-₹${formatIndianCurrency(kpis.currentDD)}`}
+                      </span>
+                      <span
+                        className={`block text-[10px] ${
+                          isDark ? "text-zinc-500" : "text-neutral-400"
+                        }`}
+                      >
+                        {kpis.currentDD === 0
+                          ? "At equity peak"
+                          : "Fall from peak"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span
+                        className={`block text-[10px] font-semibold uppercase tracking-wider ${
                           isDark ? "text-zinc-400" : "text-neutral-500"
                         }`}
                       >
                         Max Drawdown
                       </span>
-                      <span className="font-bold text-red-500">
+                      <span className="font-bold text-sm text-red-500">
                         -₹{formatIndianCurrency(kpis.maxDD)}
+                      </span>
+                      <span
+                        className={`block text-[10px] ${
+                          isDark ? "text-zinc-500" : "text-neutral-400"
+                        }`}
+                      >
+                        Worst peak-to-trough
                       </span>
                     </div>
                   </div>
@@ -1028,11 +1164,11 @@ export function PerformanceMetricsV2() {
                   </div>
                 )}
 
-                <div className="h-[340px]">
+                <div className="h-[350px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
+                    <ComposedChart
                       data={unifiedEquityData}
-                      margin={{ top: 12, right: 24, left: 6, bottom: 4 }}
+                      margin={{ top: 10, right: 12, left: 6, bottom: 4 }}
                       syncId="performanceCharts"
                       onMouseMove={(e: any) => {
                         if (e && e.activeTooltipIndex !== undefined) {
@@ -1042,8 +1178,29 @@ export function PerformanceMetricsV2() {
                       onMouseLeave={() => setSharedHoverIndex(null)}
                     >
                       <defs>
+                        {/* Top-hanging Underwater Drawdown gradient */}
                         <linearGradient
-                          id="v2EquityFill"
+                          id="v2TopDrawdownFill"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor="#EF4444"
+                            stopOpacity={0.28}
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor="#EF4444"
+                            stopOpacity={0.04}
+                          />
+                        </linearGradient>
+
+                        {/* Positive Equity gradient (above ₹0) */}
+                        <linearGradient
+                          id="v2EquityPosFill"
                           x1="0"
                           y1="0"
                           x2="0"
@@ -1052,7 +1209,7 @@ export function PerformanceMetricsV2() {
                           <stop
                             offset="0%"
                             stopColor="#10B981"
-                            stopOpacity={0.28}
+                            stopOpacity={0.24}
                           />
                           <stop
                             offset="100%"
@@ -1060,8 +1217,10 @@ export function PerformanceMetricsV2() {
                             stopOpacity={0.02}
                           />
                         </linearGradient>
+
+                        {/* Negative Equity gradient (below ₹0) */}
                         <linearGradient
-                          id="v2DrawdownFill"
+                          id="v2EquityNegFill"
                           x1="0"
                           y1="0"
                           x2="0"
@@ -1069,13 +1228,13 @@ export function PerformanceMetricsV2() {
                         >
                           <stop
                             offset="0%"
-                            stopColor="#EF4444"
-                            stopOpacity={0.06}
+                            stopColor="#F97316"
+                            stopOpacity={0.04}
                           />
                           <stop
                             offset="100%"
-                            stopColor="#EF4444"
-                            stopOpacity={0.32}
+                            stopColor="#F97316"
+                            stopOpacity={0.2}
                           />
                         </linearGradient>
                       </defs>
@@ -1084,6 +1243,7 @@ export function PerformanceMetricsV2() {
                         phaseSegments.map((segment, idx) => (
                           <ReferenceArea
                             key={`v2-phase-bg-${idx}`}
+                            yAxisId="equity"
                             x1={unifiedEquityData[segment.startIndex]?.label}
                             x2={unifiedEquityData[segment.endIndex]?.label}
                             fill={
@@ -1112,12 +1272,27 @@ export function PerformanceMetricsV2() {
                         tick={{ fill: isDark ? "#a1a1aa" : "#737373" }}
                       />
 
+                      {/* Left Y-Axis: Cumulative Equity */}
                       <YAxis
+                        yAxisId="equity"
+                        domain={equityDomain}
                         stroke={isDark ? "#71717a" : "#a3a3a3"}
                         style={{ fontSize: "10px" }}
                         tickFormatter={formatAxisCurrency}
                         width={60}
                         tick={{ fill: isDark ? "#a1a1aa" : "#737373" }}
+                      />
+
+                      {/* Right Y-Axis: Top-Hanging Underwater Drawdown (0 at top) */}
+                      <YAxis
+                        yAxisId="drawdown"
+                        orientation="right"
+                        domain={drawdownDomain}
+                        stroke="#EF4444"
+                        style={{ fontSize: "10px" }}
+                        tickFormatter={formatAxisCurrency}
+                        width={54}
+                        tick={{ fill: isDark ? "#f87171" : "#dc2626" }}
                       />
 
                       <Tooltip
@@ -1144,8 +1319,8 @@ export function PerformanceMetricsV2() {
                                   }
                                 >
                                   {equityPnlTimeFrame === "trades"
-                                    ? "Trade P&L:"
-                                    : "Period P&L:"}
+                                    ? "Net Trade P&L:"
+                                    : "Net Period P&L:"}
                                 </span>
                                 <span
                                   className={`font-semibold tabular-nums ${
@@ -1166,7 +1341,7 @@ export function PerformanceMetricsV2() {
                                       : "text-neutral-500"
                                   }
                                 >
-                                  Cumulative Equity:
+                                  Cumulative Net Equity:
                                 </span>
                                 <span
                                   className={`font-semibold tabular-nums ${
@@ -1187,7 +1362,7 @@ export function PerformanceMetricsV2() {
                                       : "text-neutral-500"
                                   }
                                 >
-                                  Drawdown:
+                                  Drawdown from Peak:
                                 </span>
                                 <span
                                   className={`font-semibold tabular-nums ${
@@ -1206,16 +1381,19 @@ export function PerformanceMetricsV2() {
                         }}
                       />
 
-                      {/* Shared Zero Baseline */}
+                      {/* Equity Zero Breakeven Reference Line */}
                       <ReferenceLine
+                        yAxisId="equity"
                         y={0}
                         stroke={isDark ? "#52525b" : "#9ca3af"}
+                        strokeDasharray="4 4"
                         strokeWidth={1.25}
                       />
 
                       {phaseBoundaries.map((boundaryIndex, idx) => (
                         <ReferenceLine
                           key={`v2-phase-line-${idx}`}
+                          yAxisId="equity"
                           x={unifiedEquityData[boundaryIndex]?.label}
                           stroke="#9CA3AF"
                           strokeWidth={1}
@@ -1224,30 +1402,15 @@ export function PerformanceMetricsV2() {
                         />
                       ))}
 
-                      {/* Equity Curve (Top / Emerald) */}
+                      {/* Top-Hanging Underwater Drawdown Area */}
                       <Area
-                        type="monotone"
-                        dataKey="equity"
-                        stroke="#10B981"
-                        strokeWidth={2.25}
-                        fill="url(#v2EquityFill)"
-                        dot={false}
-                        activeDot={{
-                          r: 5,
-                          fill: "#10B981",
-                          stroke: "#ffffff",
-                          strokeWidth: 2,
-                        }}
-                        isAnimationActive={false}
-                      />
-
-                      {/* Underwater Drawdown (Bottom / Crimson) */}
-                      <Area
+                        yAxisId="drawdown"
                         type="monotone"
                         dataKey="drawdown"
+                        baseValue={0}
                         stroke="#EF4444"
-                        strokeWidth={1.75}
-                        fill="url(#v2DrawdownFill)"
+                        strokeWidth={1.5}
+                        fill="url(#v2TopDrawdownFill)"
                         dot={(props: any) => {
                           if (props.index === worstDrawdownIndex) {
                             return (
@@ -1255,7 +1418,7 @@ export function PerformanceMetricsV2() {
                                 key={`v2-max-dd-${props.index}`}
                                 cx={props.cx}
                                 cy={props.cy}
-                                r={5}
+                                r={4.5}
                                 fill="#DC2626"
                                 stroke="#ffffff"
                                 strokeWidth={2}
@@ -1265,14 +1428,72 @@ export function PerformanceMetricsV2() {
                           return <g key={`v2-dd-empty-${props.index}`} />;
                         }}
                         activeDot={{
-                          r: 4.5,
+                          r: 4,
                           fill: "#EF4444",
                           stroke: "#ffffff",
                           strokeWidth: 2,
                         }}
                         isAnimationActive={false}
                       />
-                    </AreaChart>
+
+                      {/* Positive Equity Fill (above ₹0) */}
+                      <Area
+                        yAxisId="equity"
+                        type="monotone"
+                        dataKey="equityPos"
+                        baseValue={0}
+                        stroke="none"
+                        fill="url(#v2EquityPosFill)"
+                        isAnimationActive={false}
+                      />
+
+                      {/* Negative Equity Fill (below ₹0) */}
+                      <Area
+                        yAxisId="equity"
+                        type="monotone"
+                        dataKey="equityNeg"
+                        baseValue={0}
+                        stroke="none"
+                        fill="url(#v2EquityNegFill)"
+                        isAnimationActive={false}
+                      />
+
+                      {/* Positive Equity Line (Emerald above ₹0) */}
+                      <Line
+                        yAxisId="equity"
+                        type="monotone"
+                        dataKey="equityLinePos"
+                        stroke="#10B981"
+                        strokeWidth={2.5}
+                        dot={false}
+                        connectNulls={false}
+                        activeDot={{
+                          r: 5,
+                          fill: "#10B981",
+                          stroke: "#ffffff",
+                          strokeWidth: 2,
+                        }}
+                        isAnimationActive={false}
+                      />
+
+                      {/* Negative Equity Line (Orange/Coral below ₹0) */}
+                      <Line
+                        yAxisId="equity"
+                        type="monotone"
+                        dataKey="equityLineNeg"
+                        stroke="#F97316"
+                        strokeWidth={2.5}
+                        dot={false}
+                        connectNulls={false}
+                        activeDot={{
+                          r: 5,
+                          fill: "#F97316",
+                          stroke: "#ffffff",
+                          strokeWidth: 2,
+                        }}
+                        isAnimationActive={false}
+                      />
+                    </ComposedChart>
                   </ResponsiveContainer>
                 </div>
               </CardContent>
@@ -1362,7 +1583,7 @@ export function PerformanceMetricsV2() {
                     isDark ? "text-zinc-400" : "text-neutral-500"
                   }`}
                 >
-                  — Gross & performance insights
+                  — Gross &amp; performance insights
                 </span>
               </div>
 
