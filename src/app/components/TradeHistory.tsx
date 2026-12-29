@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import {
   TrendingUp,
@@ -1503,10 +1504,13 @@ export function TradeHistory() {
   });
   const [calHoverDate, setCalHoverDate] = useState<string | null>(null);
   const [openMenuCol, setOpenMenuCol] = useState<ColKey | null>(null);
+  const [menuCoords, setMenuCoords] = useState<{ top: number; left: number } | null>(null);
   const [colMenuSearch, setColMenuSearch] = useState("");
   const colMenuRef = useRef<HTMLDivElement>(null);
 
+
   // Close Excel header popover when clicking outside
+  // Close Excel header popover when clicking outside or scrolling the table
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (colMenuRef.current && !colMenuRef.current.contains(e.target as Node)) {
@@ -1514,11 +1518,19 @@ export function TradeHistory() {
         setColMenuSearch("");
       }
     };
+    const handleScroll = (e: Event) => {
+      if (colMenuRef.current && colMenuRef.current.contains(e.target as Node)) return;
+      setOpenMenuCol(null);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    window.addEventListener("scroll", handleScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("scroll", handleScroll, true);
+    };
   }, []);
 
-  const hasExcelFilters =
+   const hasExcelFilters =
     sortRules.length > 0 ||
     Boolean(colDateRange.start) ||
     Object.values(colValueFilters).some((arr) => arr && arr.length > 0) ||
@@ -2841,15 +2853,24 @@ export function TradeHistory() {
           onClick={(e) => {
             e.stopPropagation();
             setColMenuSearch("");
-            if (!isOpen && isDateCol) {
+            if (isOpen) {
+              setOpenMenuCol(null);
+              return;
+            }
+            const rect = e.currentTarget.getBoundingClientRect();
+            const popoverWidth = isDateCol ? 288 : 240;
+            const left = Math.min(rect.left, window.innerWidth - popoverWidth - 12);
+            setMenuCoords({ top: rect.bottom + 6, left: Math.max(8, left) });
+            if (isDateCol) {
               const anchor = colDateRange.start || Array.from(tradeDatesSet).sort().pop();
               if (anchor) {
                 const [ay, am] = anchor.split("-").map(Number);
                 setCalViewMonth({ year: ay, month: am - 1 });
               }
             }
-            setOpenMenuCol(isOpen ? null : colKey);
+            setOpenMenuCol(colKey);
           }}
+
           className={`p-0.5 rounded transition-colors cursor-pointer ${
             isFiltered
               ? "text-blue-500 bg-blue-500/15"
@@ -2862,19 +2883,23 @@ export function TradeHistory() {
           <Filter className="size-3" />
         </button>
 
-        {/* Excel Popover Menu */}
-        {isOpen && (
-          <div
-            ref={colMenuRef}
-            onClick={(e) => e.stopPropagation()}
-            className={`absolute left-0 top-full mt-1.5 ${
-              isDateCol ? "w-72" : "w-60"
-            } rounded-xl border shadow-xl z-50 p-2.5 text-xs space-y-2 ${
-              isDark
-                ? "bg-zinc-900 border-zinc-700 text-zinc-100"
-                : "bg-white border-neutral-200 text-neutral-800"
-            }`}
-          >
+
+        {/* Excel Popover Menu (Portaled so table overflow-auto never clips it) */}
+        {isOpen &&
+          menuCoords &&
+          createPortal(
+            <div
+              ref={colMenuRef}
+              onClick={(e) => e.stopPropagation()}
+              style={{ top: menuCoords.top, left: menuCoords.left }}
+              className={`fixed ${
+                isDateCol ? "w-72" : "w-60"
+              } rounded-xl border shadow-2xl z-50 p-2.5 text-xs space-y-2 ${
+                isDark
+                  ? "bg-zinc-900 border-zinc-700 text-zinc-100"
+                  : "bg-white border-neutral-200 text-neutral-800"
+              }`}
+            >
             {/* Sort Section */}
             <div className={`pb-2 border-b space-y-1 ${isDark ? "border-zinc-800" : "border-neutral-100"}`}>
               <button
@@ -3287,8 +3312,9 @@ export function TradeHistory() {
                 )}
               </div>
             )}
-          </div>
-        )}
+            </div>,
+            document.body,
+          )}
       </div>
     );
   };
