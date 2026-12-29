@@ -451,10 +451,8 @@ function TradeReviewModal({
   return (
     <div
       className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6"
-      onClick={() => onSelectTrade(null)}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         className={`w-full max-w-4xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
           isDark
             ? "bg-[#0F0F10] border-zinc-800 text-zinc-100"
@@ -1142,11 +1140,11 @@ function TradeReviewModal({
             <div>
               <label className={`${sectionHeaderClass} block mb-1.5`}>Notes</label>
               <textarea
-                rows={3}
+                rows={7}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Trade rationale, market conditions, lessons learned..."
-                className={inputClass}
+                className={`${inputClass} min-h-[150px] leading-relaxed resize-y`}
               />
             </div>
 
@@ -1466,10 +1464,44 @@ export function TradeHistory() {
 
   type SortRule = { key: ColKey; dir: "asc" | "desc" };
   type NumCondition = { op: "between" | "gt" | "lt"; min: string; max: string };
+  type DateRangeFilter = {
+    mode: "single" | "range";
+    start: string | null; // YYYY-MM-DD
+    end: string | null;   // YYYY-MM-DD
+  };
+
+  const toLocalDateKey = (ts?: string): string | null => {
+    if (!ts) return null;
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return null;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  const formatShortYMD = (ymd: string): string => {
+    const [y, m, d] = ymd.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
 
   const [sortRules, setSortRules] = useState<SortRule[]>([]);
   const [colValueFilters, setColValueFilters] = useState<Partial<Record<ColKey, string[]>>>({});
   const [colNumFilters, setColNumFilters] = useState<Partial<Record<ColKey, NumCondition>>>({});
+  const [colDateRange, setColDateRange] = useState<DateRangeFilter>({
+    mode: "single",
+    start: null,
+    end: null,
+  });
+  const [calViewMonth, setCalViewMonth] = useState<{ year: number; month: number }>(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [calHoverDate, setCalHoverDate] = useState<string | null>(null);
   const [openMenuCol, setOpenMenuCol] = useState<ColKey | null>(null);
   const [colMenuSearch, setColMenuSearch] = useState("");
   const colMenuRef = useRef<HTMLDivElement>(null);
@@ -1488,6 +1520,7 @@ export function TradeHistory() {
 
   const hasExcelFilters =
     sortRules.length > 0 ||
+    Boolean(colDateRange.start) ||
     Object.values(colValueFilters).some((arr) => arr && arr.length > 0) ||
     Object.values(colNumFilters).some((c) => c && (c.min !== "" || c.max !== ""));
 
@@ -1501,6 +1534,8 @@ export function TradeHistory() {
     setSortRules([]);
     setColValueFilters({});
     setColNumFilters({});
+    setColDateRange({ mode: "single", start: null, end: null });
+    setCalHoverDate(null);
     setCurrentPage(1);
   };
 
@@ -1561,8 +1596,8 @@ export function TradeHistory() {
 
         const convertTo24Hour = (time: string): string => {
           if (time.includes("AM") || time.includes("PM")) {
-            const [timeStr, period] = time.split(" ");
-            let [hours, minutes] = timeStr
+            const [tStr, period] = time.split(" ");
+            let [hours, minutes] = tStr
               .split(":")
               .map(Number);
 
@@ -1591,7 +1626,6 @@ export function TradeHistory() {
       }
     });
   };
-
   // Toggle sort order
   const toggleSort = () => {
     if (sortOrder === null) {
@@ -1639,8 +1673,8 @@ export function TradeHistory() {
     try {
       const convertTo24Hour = (time: string): string => {
         if (time.includes("AM") || time.includes("PM")) {
-          const [timeStr, period] = time.split(" ");
-          let [hours, minutes] = timeStr.split(":").map(Number);
+          const [tStr, period] = time.split(" ");
+          let [hours, minutes] = tStr.split(":").map(Number);
 
           if (period === "PM" && hours !== 12) {
             hours += 12;
@@ -1744,8 +1778,8 @@ export function TradeHistory() {
 
       const convertTo24Hour = (time: string): string => {
         if (time.includes("AM") || time.includes("PM")) {
-          const [timeStr, period] = time.split(" ");
-          let [hours, minutes] = timeStr.split(":").map(Number);
+          const [tStr, period] = time.split(" ");
+          let [hours, minutes] = tStr.split(":").map(Number);
 
           if (period === "PM" && hours !== 12) {
             hours += 12;
@@ -1840,9 +1874,32 @@ export function TradeHistory() {
     return map;
   }, [filteredTrades, colValueFilters, phases]);
 
-  // Apply Excel column filters on top of top-bar filteredTrades
+  // Set of YYYY-MM-DD dates that contain at least one trade (for calendar dot indicators)
+  const tradeDatesSet = useMemo(() => {
+    const s = new Set<string>();
+    filteredTrades.forEach((t) => {
+      const key = toLocalDateKey(t.timestamp || t.day);
+      if (key) s.add(key);
+    });
+    return s;
+  }, [filteredTrades]);
+
+  // Apply Excel column filters + Date calendar filter on top of top-bar filteredTrades
   const excelFilteredTrades = useMemo(() => {
     return filteredTrades.filter((t) => {
+      if (colDateRange.start) {
+        const tKey = toLocalDateKey(t.timestamp || t.day);
+        if (!tKey) return false;
+        if (colDateRange.mode === "single" || !colDateRange.end) {
+          if (tKey !== colDateRange.start) return false;
+        } else {
+          const [lo, hi] =
+            colDateRange.start <= colDateRange.end
+              ? [colDateRange.start, colDateRange.end]
+              : [colDateRange.end, colDateRange.start];
+          if (tKey < lo || tKey > hi) return false;
+        }
+      }
       for (const [k, allowed] of Object.entries(colValueFilters)) {
         if (allowed && allowed.length > 0) {
           const val = String(getColVal(t, k as ColKey));
@@ -1861,7 +1918,7 @@ export function TradeHistory() {
       }
       return true;
     });
-  }, [filteredTrades, colValueFilters, colNumFilters, phases]);
+  }, [filteredTrades, colDateRange, colValueFilters, colNumFilters, phases]);
 
   const totalPnL = excelFilteredTrades.reduce(
     (sum, trade) => sum + (calculatePnL(trade) || 0),
@@ -2151,7 +2208,6 @@ export function TradeHistory() {
           .map((h) => h.trim().replace(/^"|"$/g, ""));
 
         const errors: ValidationError[] = [];
-        const warnings: ValidationError[] = [];
         const requiredColumns = [
           "symbol",
           "strikePrice",
@@ -2176,7 +2232,6 @@ export function TradeHistory() {
         }
 
         const newTrades: Trade[] = [];
-        const skippedTrades: string[] = [];
 
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i];
@@ -2209,7 +2264,6 @@ export function TradeHistory() {
             row.tradeId &&
             allTrades.some((t) => t.id === row.tradeId)
           ) {
-            skippedTrades.push(row.tradeId);
             continue;
           }
 
@@ -2461,7 +2515,7 @@ export function TradeHistory() {
         const result: CSVValidationResult = {
           isValid: errors.length === 0,
           errors,
-          warnings,
+          warnings: [],
           validRowCount: newTrades.length,
           totalRowCount: lines.length - 1,
           preview,
@@ -2728,12 +2782,14 @@ export function TradeHistory() {
     align?: "left" | "center";
   }) => {
     const isNumeric = NUMERIC_COLS.includes(colKey);
+    const isDateCol = colKey === "date";
     const sortIndex = sortRules.findIndex((r) => r.key === colKey);
     const activeSort = sortIndex >= 0 ? sortRules[sortIndex] : null;
     const activeVals = colValueFilters[colKey] || [];
     const activeNum = colNumFilters[colKey];
-    const isFiltered =
-      activeVals.length > 0 || Boolean(activeNum && (activeNum.min !== "" || activeNum.max !== ""));
+    const isFiltered = isDateCol
+      ? Boolean(colDateRange.start)
+      : activeVals.length > 0 || Boolean(activeNum && (activeNum.min !== "" || activeNum.max !== ""));
     const isOpen = openMenuCol === colKey;
 
     const options = (columnUniqueValues[colKey] || []).filter((v) =>
@@ -2785,6 +2841,13 @@ export function TradeHistory() {
           onClick={(e) => {
             e.stopPropagation();
             setColMenuSearch("");
+            if (!isOpen && isDateCol) {
+              const anchor = colDateRange.start || Array.from(tradeDatesSet).sort().pop();
+              if (anchor) {
+                const [ay, am] = anchor.split("-").map(Number);
+                setCalViewMonth({ year: ay, month: am - 1 });
+              }
+            }
             setOpenMenuCol(isOpen ? null : colKey);
           }}
           className={`p-0.5 rounded transition-colors cursor-pointer ${
@@ -2804,7 +2867,9 @@ export function TradeHistory() {
           <div
             ref={colMenuRef}
             onClick={(e) => e.stopPropagation()}
-            className={`absolute left-0 top-full mt-1.5 w-60 rounded-xl border shadow-xl z-50 p-2.5 text-xs space-y-2 ${
+            className={`absolute left-0 top-full mt-1.5 ${
+              isDateCol ? "w-72" : "w-60"
+            } rounded-xl border shadow-xl z-50 p-2.5 text-xs space-y-2 ${
               isDark
                 ? "bg-zinc-900 border-zinc-700 text-zinc-100"
                 : "bg-white border-neutral-200 text-neutral-800"
@@ -2938,6 +3003,239 @@ export function TradeHistory() {
                   </button>
                 )}
               </div>
+            ) : isDateCol ? (
+              /* Interactive Single Date / Date Range Calendar */
+              (() => {
+                const { year, month } = calViewMonth;
+                const firstWeekday = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const monthLabel = new Date(year, month, 1).toLocaleDateString("en-IN", {
+                  month: "long",
+                  year: "numeric",
+                });
+
+                const cells: (string | null)[] = Array(firstWeekday).fill(null);
+                for (let d = 1; d <= daysInMonth; d++) {
+                  cells.push(
+                    `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+                  );
+                }
+
+                const handleDayClick = (ymd: string) => {
+                  if (colDateRange.mode === "single") {
+                    setColDateRange({ mode: "single", start: ymd, end: null });
+                    setCurrentPage(1);
+                    setOpenMenuCol(null);
+                  } else {
+                    if (!colDateRange.start || colDateRange.end) {
+                      setColDateRange({ mode: "range", start: ymd, end: null });
+                      setCalHoverDate(null);
+                    } else {
+                      const [lo, hi] =
+                        colDateRange.start <= ymd
+                          ? [colDateRange.start, ymd]
+                          : [ymd, colDateRange.start];
+                      setColDateRange({ mode: "range", start: lo, end: hi });
+                      setCalHoverDate(null);
+                      setCurrentPage(1);
+                      setOpenMenuCol(null);
+                    }
+                  }
+                };
+
+                const effectiveEnd =
+                  colDateRange.mode === "range"
+                    ? colDateRange.end || calHoverDate || colDateRange.start
+                    : colDateRange.start;
+                const [rangeLo, rangeHi] =
+                  colDateRange.start && effectiveEnd
+                    ? colDateRange.start <= effectiveEnd
+                      ? [colDateRange.start, effectiveEnd]
+                      : [effectiveEnd, colDateRange.start]
+                    : [null, null];
+
+                return (
+                  <div className="space-y-2">
+                    {/* Mode Toggle: Single Date vs Date Range */}
+                    <div
+                      className={`grid grid-cols-2 p-0.5 rounded-lg border ${
+                        isDark
+                          ? "bg-zinc-950 border-zinc-800"
+                          : "bg-neutral-100 border-neutral-200"
+                      }`}
+                    >
+                      {(["single", "range"] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => {
+                            setColDateRange((prev) => ({
+                              mode: m,
+                              start: prev.start,
+                              end: m === "single" ? null : prev.end,
+                            }));
+                            setCalHoverDate(null);
+                            setCurrentPage(1);
+                          }}
+                          className={`py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                            colDateRange.mode === m
+                              ? isDark
+                                ? "bg-zinc-800 text-white"
+                                : "bg-white text-neutral-900 shadow-xs"
+                              : isDark
+                                ? "text-zinc-400 hover:text-zinc-200"
+                                : "text-neutral-600 hover:text-neutral-900"
+                          }`}
+                        >
+                          {m === "single" ? "Single Date" : "Date Range"}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Selection Status Banner */}
+                    <div
+                      className={`px-2 py-1 rounded-md text-[11px] flex items-center justify-between ${
+                        isDark ? "bg-zinc-950 text-zinc-300" : "bg-neutral-50 text-neutral-600"
+                      }`}
+                    >
+                      {!colDateRange.start ? (
+                        <span>
+                          {colDateRange.mode === "single"
+                            ? "Pick a date below"
+                            : "Click start date"}
+                        </span>
+                      ) : colDateRange.mode === "single" ? (
+                        <span className="font-medium text-blue-500">
+                          {formatShortYMD(colDateRange.start)}
+                        </span>
+                      ) : colDateRange.end ? (
+                        <span className="font-medium text-blue-500">
+                          {formatShortYMD(colDateRange.start)} → {formatShortYMD(colDateRange.end)}
+                        </span>
+                      ) : (
+                        <span className="text-amber-500">
+                          From {formatShortYMD(colDateRange.start)} · pick end date
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Month Navigation */}
+                    <div className="flex items-center justify-between px-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalViewMonth(({ year: y, month: m }) =>
+                            m === 0 ? { year: y - 1, month: 11 } : { year: y, month: m - 1 },
+                          )
+                        }
+                        className={`p-1 rounded cursor-pointer ${
+                          isDark ? "hover:bg-zinc-800" : "hover:bg-neutral-100"
+                        }`}
+                      >
+                        <ChevronLeft className="size-3.5" />
+                      </button>
+                      <span className="font-semibold text-xs">{monthLabel}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalViewMonth(({ year: y, month: m }) =>
+                            m === 11 ? { year: y + 1, month: 0 } : { year: y, month: m + 1 },
+                          )
+                        }
+                        className={`p-1 rounded cursor-pointer ${
+                          isDark ? "hover:bg-zinc-800" : "hover:bg-neutral-100"
+                        }`}
+                      >
+                        <ChevronRight className="size-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Weekday Headers */}
+                    <div className="grid grid-cols-7 text-center text-[10px] font-medium opacity-60">
+                      {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((wd) => (
+                        <div key={wd} className="py-0.5">
+                          {wd}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Days Grid */}
+                    <div className="grid grid-cols-7 gap-y-0.5 text-center">
+                      {cells.map((ymd, idx) => {
+                        if (!ymd) return <div key={`empty-${idx}`} />;
+                        const dayNum = Number(ymd.slice(8, 10));
+                        const hasTrade = tradeDatesSet.has(ymd);
+                        const isEdge = ymd === rangeLo || ymd === rangeHi;
+                        const isInRange =
+                          Boolean(rangeLo && rangeHi) && ymd >= rangeLo! && ymd <= rangeHi!;
+
+                        return (
+                          <button
+                            key={ymd}
+                            type="button"
+                            onClick={() => handleDayClick(ymd)}
+                            onMouseEnter={() => {
+                              if (
+                                colDateRange.mode === "range" &&
+                                colDateRange.start &&
+                                !colDateRange.end
+                              ) {
+                                setCalHoverDate(ymd);
+                              }
+                            }}
+                            className={`relative h-7 w-full flex flex-col items-center justify-center text-[11px] transition-colors cursor-pointer ${
+                              isEdge
+                                ? "bg-blue-600 text-white font-bold rounded-md"
+                                : isInRange
+                                  ? isDark
+                                    ? "bg-blue-500/25 text-blue-200"
+                                    : "bg-blue-100 text-blue-900"
+                                  : hasTrade
+                                    ? isDark
+                                      ? "font-semibold text-zinc-100 hover:bg-zinc-800 rounded-md"
+                                      : "font-semibold text-neutral-900 hover:bg-neutral-100 rounded-md"
+                                    : isDark
+                                      ? "text-zinc-500 hover:bg-zinc-800/60 rounded-md"
+                                      : "text-neutral-400 hover:bg-neutral-100 rounded-md"
+                            }`}
+                          >
+                            <span>{dayNum}</span>
+                            {hasTrade && (
+                              <span
+                                className={`w-1 h-1 rounded-full -mt-0.5 ${
+                                  isEdge ? "bg-white" : "bg-blue-500"
+                                }`}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Clear Filter Footer */}
+                    {isFiltered && (
+                      <div
+                        className={`pt-1.5 border-t flex justify-between items-center ${
+                          isDark ? "border-zinc-800" : "border-neutral-100"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setColDateRange({ mode: "single", start: null, end: null });
+                            setCalHoverDate(null);
+                            setCurrentPage(1);
+                            setOpenMenuCol(null);
+                          }}
+                          className="text-red-500 hover:underline cursor-pointer"
+                        >
+                          Clear Filter
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             ) : (
               /* Category Checkbox Filter */
               <div className="space-y-1.5">
