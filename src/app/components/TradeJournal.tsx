@@ -25,7 +25,9 @@ import {
   X as XIcon,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
 } from "lucide-react";
+
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Button } from "./ui/button";
@@ -1782,9 +1784,40 @@ export function TradeJournal() {
                 )}
                 {/* Notes */}
                 <div className="space-y-2">
-                  <Label htmlFor="notes" className={`text-xs font-medium tracking-wide uppercase ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>Notes</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="notes" className={`text-xs font-medium tracking-wide uppercase ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>Notes</Label>
+                    {(() => {
+                      const entryDateStr = watch("date");
+                      if (!entryDateStr) return null;
+                      const [y, m, d] = entryDateStr.split("-").map(Number);
+                      const parsed = new Date(y, m - 1, d);
+                      if (isNaN(parsed.getTime())) return null;
+                      const displayDate = parsed.toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      });
+                      return (
+                        <a
+                          href={`/daily-journal/${entryDateStr}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Open Daily Journal for ${displayDate} in a new tab`}
+                          className={`inline-flex items-center gap-1 text-xs font-medium transition-colors ${
+                            isDark
+                              ? "text-blue-400 hover:text-blue-300"
+                              : "text-blue-600 hover:text-blue-700"
+                          } hover:underline`}
+                        >
+                          <span>Open Daily Journal ({displayDate})</span>
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      );
+                    })()}
+                  </div>
                   <Textarea id="notes" {...register("notes")} placeholder="Trade rationale, market conditions, lessons learned..." rows={5} className={`resize-none text-sm rounded-lg ${isDark ? "bg-zinc-900 border-zinc-700 text-zinc-100 placeholder:text-zinc-600" : "bg-white border-neutral-200 text-neutral-900"}`} />
                 </div>
+
                 {/* Chart Attachments */}
                 <div className="space-y-3">
                   <div className={`text-xs font-semibold tracking-widest uppercase ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>Chart Attachments</div>
