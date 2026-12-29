@@ -24,6 +24,7 @@ import {
   Filter,
   Check,
   Plus,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -1139,7 +1140,30 @@ function TradeReviewModal({
           {/* Section 5: Editable Review Notes & Chart Attachments (Upload / Ctrl+V Paste / Zoom) */}
           <div className={sectionCardClass}>
             <div>
-              <label className={`${sectionHeaderClass} block mb-1.5`}>Notes</label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className={sectionHeaderClass}>Notes</label>
+                {(() => {
+                  const d = new Date(trade.timestamp || trade.day || "");
+                  if (isNaN(d.getTime())) return null;
+                  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                  return (
+                    <a
+                      href={`/daily-journal/${ymd}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Open Daily Journal for ${formatModalDate(trade.timestamp)} in a new tab`}
+                      className={`inline-flex items-center gap-1 text-[11px] font-medium transition-colors ${
+                        isDark
+                          ? "text-blue-400 hover:text-blue-300"
+                          : "text-blue-600 hover:text-blue-700"
+                      } hover:underline`}
+                    >
+                      <span>Open Daily Journal ({formatModalDate(trade.timestamp)})</span>
+                      <ExternalLink className="size-3" />
+                    </a>
+                  );
+                })()}
+              </div>
               <textarea
                 rows={7}
                 value={notes}
@@ -1148,6 +1172,7 @@ function TradeReviewModal({
                 className={`${inputClass} min-h-[150px] leading-relaxed resize-y`}
               />
             </div>
+
 
             <div className="pt-2">
               <span className={`${sectionHeaderClass} block mb-2`}>
