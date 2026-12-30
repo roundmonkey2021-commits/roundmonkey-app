@@ -1,17 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI, Type, Schema } from "@google/genai";
-import { projectId } from "../utils/supabase/info";
 
-const rawSupabaseUrl = `https://${projectId}.supabase.co`;
-
-const supabase = createClient(
-  rawSupabaseUrl,
-  (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim()
-);
-
-
-const ai = new GoogleGenAI({ apiKey: (process.env.GEMINI_API_KEY || "").trim() });
+const PROJECT_ID = "rzqqzuksqkjeyxyblyhm";
+const SUPABASE_URL = `https://${PROJECT_ID}.supabase.co`;
 
 type Period = "7d" | "30d" | "90d" | "ytd" | "all";
 
@@ -116,6 +108,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: "Missing user_id" });
     }
 
+    const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+    const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
+
+    if (!serviceKey) {
+      return res.status(500).json({ error: "Missing SUPABASE_SERVICE_ROLE_KEY in Vercel Environment Variables." });
+    }
+    if (!geminiKey) {
+      return res.status(500).json({ error: "Missing GEMINI_API_KEY in Vercel Environment Variables." });
+    }
+
+    const supabase = createClient(SUPABASE_URL, serviceKey);
+    const ai = new GoogleGenAI({ apiKey: geminiKey });
+
     const startDate = getStartDate(period);
 
     let daysQuery = supabase
@@ -145,7 +150,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (dErr || eErr || tErr) {
       return res.status(500).json({
-        error: `[${rawSupabaseUrl}] ${dErr?.message || eErr?.message || tErr?.message}`,
+        error: `[${SUPABASE_URL}] ${dErr?.message || eErr?.message || tErr?.message}`,
       });
     }
 
