@@ -2,12 +2,21 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 
+const rawSupabaseUrl = (
+  process.env.SUPABASE_URL ||
+  process.env.VITE_SUPABASE_URL ||
+  "https://supabase.co"
+)
+  .trim()
+  .replace(/\/rest\/v1\/?$/, "")
+  .replace(/\/+$/, "");
+
 const supabase = createClient(
-  process.env.SUPABASE_URL || "",
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ""
+  rawSupabaseUrl,
+  (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim()
 );
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+const ai = new GoogleGenAI({ apiKey: (process.env.GEMINI_API_KEY || "").trim() });
 
 type Period = "7d" | "30d" | "90d" | "ytd" | "all";
 
@@ -140,7 +149,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await Promise.all([daysQuery, entriesQuery, tradesQuery]);
 
     if (dErr || eErr || tErr) {
-      return res.status(500).json({ error: dErr?.message || eErr?.message || tErr?.message });
+      return res.status(500).json({
+        error: `[${rawSupabaseUrl}] ${dErr?.message || eErr?.message || tErr?.message}`,
+      });
     }
 
     const dayIdToDate = new Map<string, { date: string; summary: string | null }>();
