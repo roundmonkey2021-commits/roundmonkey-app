@@ -1,20 +1,15 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI, Type, Schema } from "@google/genai";
+import { projectId } from "../utils/supabase/info";
 
-const rawSupabaseUrl = (
-  process.env.SUPABASE_URL ||
-  process.env.VITE_SUPABASE_URL ||
-  "https://supabase.co"
-)
-  .trim()
-  .replace(/\/rest\/v1\/?$/, "")
-  .replace(/\/+$/, "");
+const rawSupabaseUrl = `https://${projectId}.supabase.co`;
 
 const supabase = createClient(
   rawSupabaseUrl,
   (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim()
 );
+
 
 const ai = new GoogleGenAI({ apiKey: (process.env.GEMINI_API_KEY || "").trim() });
 
