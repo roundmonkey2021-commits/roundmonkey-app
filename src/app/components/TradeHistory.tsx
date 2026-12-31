@@ -128,7 +128,6 @@ function TradeReviewModal({
       ? (pnl / capitalDeployed) * 100
       : null;
 
-  // Editable fields (only fields NOT auto-logged by trade_logger.py)
   const [setup, setSetup] = useState(trade.setup || "");
   const [tradeBasedOn, setTradeBasedOn] = useState(trade.tradeBasedOn || "");
   const [exitReason, setExitReason] = useState(trade.exitReason || "");
@@ -140,7 +139,6 @@ function TradeReviewModal({
   );
   const [isTrailingSL, setIsTrailingSL] = useState(Boolean(trade.isTrailingSL));
 
-  // Planned trade fields
   const [isPlanned, setIsPlanned] = useState(Boolean(trade.isPlanned));
   const [planAction, setPlanAction] = useState<"buy" | "sell">(
     trade.planAction || trade.action || "buy",
@@ -173,7 +171,6 @@ function TradeReviewModal({
         : "65",
   );
 
-  // 4-Stage Emotions
   const [entryEmotions, setEntryEmotions] = useState(trade.entryEmotions || "");
   const [entryEmotionNotes, setEntryEmotionNotes] = useState(trade.entryEmotionNotes || "");
   const [inTradeEmotions, setInTradeEmotions] = useState(trade.inTradeEmotions || "");
@@ -185,7 +182,6 @@ function TradeReviewModal({
     trade.postExitEmotionNotes || "",
   );
 
-  // Editable Chart Attachments (Upload + Ctrl+V paste)
   const [symbolChart, setSymbolChart] = useState(trade.symbolChart || "");
   const [giftNiftyChart, setGiftNiftyChart] = useState(trade.giftNiftyChart || "");
   const [callChart, setCallChart] = useState(trade.callChart || "");
@@ -211,7 +207,6 @@ function TradeReviewModal({
     reader.readAsDataURL(file);
   };
 
-  // Ctrl+V clipboard paste listener for chart slots
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const target = pasteChartTargetRef.current;
@@ -226,7 +221,6 @@ function TradeReviewModal({
     return () => document.removeEventListener("paste", handlePaste);
   }, []);
 
-  // Sync draft state only when switching to a different trade ID (never on lightbox toggle)
   useEffect(() => {
     setSetup(trade.setup || "");
     setTradeBasedOn(trade.tradeBasedOn || "");
@@ -281,7 +275,6 @@ function TradeReviewModal({
     setSavedFeedback(false);
   }, [trade.id]);
 
-  // Close modal on Escape (unless lightbox is currently open)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !isLightboxOpen) {
@@ -311,7 +304,6 @@ function TradeReviewModal({
       ? parsedPlanEntry * computedPlanQty
       : undefined;
 
-  // Planned R:R
   const plannedRRInfo = (() => {
     if (
       parsedPlanEntry === undefined ||
@@ -333,7 +325,6 @@ function TradeReviewModal({
     return { ratio: rew / risk, risk, rew };
   })();
 
-  // Actual Risk, Actual Reward & Actual R:R (using Plan SL if available)
   const actualRiskInfo = (() => {
     const entry = trade.entryPremium;
     const exitVal = trade.exitPremium !== undefined ? trade.exitPremium : null;
@@ -451,9 +442,7 @@ function TradeReviewModal({
   }`;
 
   return (
-    <div
-      className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6"
-    >
+    <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 md:p-6">
       <div
         className={`w-full max-w-4xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
           isDark
@@ -461,7 +450,6 @@ function TradeReviewModal({
             : "bg-white border-neutral-200 text-neutral-900"
         }`}
       >
-        {/* Sticky Modal Header */}
         <div
           className={`px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 ${
             isDark ? "bg-zinc-950 border-zinc-800" : "bg-neutral-50 border-neutral-200"
@@ -570,9 +558,7 @@ function TradeReviewModal({
           </div>
         </div>
 
-        {/* Scrollable Modal Body */}
         <div className="p-5 overflow-y-auto space-y-4">
-          {/* Section 1: Read-Only Execution Snapshot (Auto-logged by trade_logger.py) */}
           <div className={sectionCardClass}>
             <div className="flex items-center justify-between">
               <span className={sectionHeaderClass}>Execution Snapshot (Auto-Logged)</span>
@@ -644,7 +630,6 @@ function TradeReviewModal({
             </div>
           </div>
 
-          {/* Section 2: Editable Context & Trade Management */}
           <div className={sectionCardClass}>
             <span className={`${sectionHeaderClass} block`}>Trade Context & Management</span>
 
@@ -697,7 +682,6 @@ function TradeReviewModal({
               </div>
             </div>
 
-            {/* Discipline Toggles: Early Exit, SL Modified, Trailing SL */}
             <div className="flex flex-wrap items-center gap-6 pt-1">
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <input
@@ -756,7 +740,6 @@ function TradeReviewModal({
             )}
           </div>
 
-          {/* Section 3: Editable Planned Trade, Risk:Reward & Plan vs. Actual */}
           <div className={sectionCardClass}>
             <div className="flex items-center justify-between">
               <span className={sectionHeaderClass}>
@@ -842,7 +825,6 @@ function TradeReviewModal({
                   </div>
                 </div>
 
-                {/* Planned Capital + Planned R:R + Actual Risk / Reward / R:R */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   <div
                     className={`px-3 py-2 rounded-lg border ${
@@ -940,7 +922,6 @@ function TradeReviewModal({
                   </div>
                 </div>
 
-                {/* Plan vs. Actual Comparison Strip */}
                 <div
                   className={`grid grid-cols-2 md:grid-cols-4 gap-2.5 p-3 rounded-lg border ${
                     isDark
@@ -1018,12 +999,10 @@ function TradeReviewModal({
             )}
           </div>
 
-          {/* Section 4: Editable Trade Psychology (2x2 Grid wired to getAllEmotions) */}
           <div className={sectionCardClass}>
             <span className={`${sectionHeaderClass} block`}>Trade Psychology</span>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* Entry Emotions */}
               <div
                 className={`p-3 rounded-lg border space-y-2 ${
                   isDark ? "bg-zinc-950/90 border-zinc-800" : "bg-white border-neutral-200"
@@ -1051,7 +1030,6 @@ function TradeReviewModal({
                 />
               </div>
 
-              {/* In-Trade Emotions */}
               <div
                 className={`p-3 rounded-lg border space-y-2 ${
                   isDark ? "bg-zinc-950/90 border-zinc-800" : "bg-white border-neutral-200"
@@ -1079,7 +1057,6 @@ function TradeReviewModal({
                 />
               </div>
 
-              {/* Exit Emotions */}
               <div
                 className={`p-3 rounded-lg border space-y-2 ${
                   isDark ? "bg-zinc-950/90 border-zinc-800" : "bg-white border-neutral-200"
@@ -1107,7 +1084,6 @@ function TradeReviewModal({
                 />
               </div>
 
-              {/* Post-Exit Emotions */}
               <div
                 className={`p-3 rounded-lg border space-y-2 ${
                   isDark ? "bg-zinc-950/90 border-zinc-800" : "bg-white border-neutral-200"
@@ -1137,7 +1113,6 @@ function TradeReviewModal({
             </div>
           </div>
 
-          {/* Section 5: Editable Review Notes & Chart Attachments (Upload / Ctrl+V Paste / Zoom) */}
           <div className={sectionCardClass}>
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -1172,7 +1147,6 @@ function TradeReviewModal({
                 className={`${inputClass} min-h-[150px] leading-relaxed resize-y`}
               />
             </div>
-
 
             <div className="pt-2">
               <span className={`${sectionHeaderClass} block mb-2`}>
@@ -1289,7 +1263,6 @@ function TradeReviewModal({
           </div>
         </div>
 
-        {/* Sticky Modal Footer */}
         <div
           className={`px-5 py-3 border-t flex items-center justify-between ${
             isDark ? "bg-zinc-950 border-zinc-800" : "bg-neutral-50 border-neutral-200"
@@ -1328,6 +1301,7 @@ function TradeReviewModal({
     </div>
   );
 }
+
 export function TradeHistory() {
   const { user, loading, isReady } = useAuth();
   const {
@@ -1348,7 +1322,6 @@ export function TradeHistory() {
   const navigate = useNavigate();
   const isDark = theme === "dark";
 
-  // Load trades, phases, and psychology entries when authenticated and session is ready
   useEffect(() => {
     if (!loading && user && isReady) {
       loadTrades();
@@ -1357,7 +1330,6 @@ export function TradeHistory() {
     }
   }, [user, loading, isReady]);
 
-  // Reactive stage-specific emotion lists from Psychology Settings
   const entryEmotionOptions = useMemo(
     () => getAllEmotions("entry").map((e: any) => e.type),
     [psychologyEntries],
@@ -1375,14 +1347,11 @@ export function TradeHistory() {
     [psychologyEntries],
   );
 
-  // Ref for file input
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Pagination state (10 trades per page)
   const [currentPage, setCurrentPage] = useState(1);
   const TRADES_PER_PAGE = 10;
 
-  // Filter to only show NIFTY trades (exclude BANKNIFTY, FINNIFTY, MIDCPNIFTY)
   const trades = useMemo(
     () =>
       allTrades.filter(
@@ -1396,7 +1365,6 @@ export function TradeHistory() {
     [allTrades],
   );
 
-  // Filter states
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState<"all" | "today" | "week" | "month">("all");
   const [setupFilter, setSetupFilter] = useState<string>("all");
@@ -1404,7 +1372,6 @@ export function TradeHistory() {
   const [optionTypeFilter, setOptionTypeFilter] = useState<"all" | "call" | "put">("all");
   const [phaseFilter, setPhaseFilter] = useState<string>("all");
 
-  // Extract unique setups from trades
   const uniqueSetups = useMemo(() => {
     const setups = new Set<string>();
     trades.forEach((t) => {
@@ -1418,7 +1385,6 @@ export function TradeHistory() {
     [settings?.setups, uniqueSetups],
   );
 
-  // Apply all active filters
   const filteredTrades = useMemo(() => {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1469,7 +1435,6 @@ export function TradeHistory() {
     optionTypeFilter !== "all" ||
     phaseFilter !== "all";
 
-  // Excel-style multi-level sort & column filter types (assetClass & instrument hidden)
   type ColKey =
     | "no"
     | "date"
@@ -1492,8 +1457,8 @@ export function TradeHistory() {
   type NumCondition = { op: "between" | "gt" | "lt"; min: string; max: string };
   type DateRangeFilter = {
     mode: "single" | "range";
-    start: string | null; // YYYY-MM-DD
-    end: string | null;   // YYYY-MM-DD
+    start: string | null;
+    end: string | null;
   };
 
   const toLocalDateKey = (ts?: string): string | null => {
@@ -1533,9 +1498,6 @@ export function TradeHistory() {
   const [colMenuSearch, setColMenuSearch] = useState("");
   const colMenuRef = useRef<HTMLDivElement>(null);
 
-
-  // Close Excel header popover when clicking outside
-  // Close Excel header popover when clicking outside or scrolling the table
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (colMenuRef.current && !colMenuRef.current.contains(e.target as Node)) {
@@ -1555,7 +1517,7 @@ export function TradeHistory() {
     };
   }, []);
 
-   const hasExcelFilters =
+  const hasExcelFilters =
     sortRules.length > 0 ||
     Boolean(colDateRange.start) ||
     Object.values(colValueFilters).some((arr) => arr && arr.length > 0) ||
@@ -1576,38 +1538,24 @@ export function TradeHistory() {
     setCurrentPage(1);
   };
 
-  // State to track which symbols are expanded
   const [expandedSymbols, setExpandedSymbols] = useState<{
     [key: string]: boolean;
   }>({ NIFTY: true });
 
-  // Selected trade ID for the Trade Review Modal (Eye button)
   const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
 
-  // State for sorting
-  const [sortOrder, setSortOrder] = useState<
-    "asc" | "desc" | null
-  >(null);
-  // Lightbox state
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc" | null>(null);
   const [lightbox, setLightbox] = useState<{ images: { url: string; label: string }[]; index: number } | null>(null);
   const [lbZoom, setLbZoom] = useState(1);
   const [lbPan, setLbPan] = useState({ x: 0, y: 0 });
   const lbDragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
-  // State for CSV validation
-  const [showTradeValidation, setShowTradeValidation] =
-    useState(false);
-  const [tradeValidationResult, setTradeValidationResult] =
-    useState<CSVValidationResult | null>(null);
-  const [pendingTrades, setPendingTrades] = useState<Trade[]>(
-    [],
-  );
-  // State for operation loading states
+  const [showTradeValidation, setShowTradeValidation] = useState(false);
+  const [tradeValidationResult, setTradeValidationResult] = useState<CSVValidationResult | null>(null);
+  const [pendingTrades, setPendingTrades] = useState<Trade[]>([]);
   const [isImporting, setIsImporting] = useState(false);
 
-  // Reset zoom when lightbox image changes
   useEffect(() => { setLbZoom(1); setLbPan({ x: 0, y: 0 }); }, [lightbox?.index]);
 
-  // Keyboard navigation for lightbox
   useEffect(() => {
     if (!lightbox) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -1622,7 +1570,6 @@ export function TradeHistory() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [lightbox]);
 
-  // Function to sort trades by entry date and time
   const sortTradesByDateTime = (tradesToSort: Trade[]) => {
     if (!sortOrder) return tradesToSort;
 
@@ -1634,9 +1581,7 @@ export function TradeHistory() {
         const convertTo24Hour = (time: string): string => {
           if (time.includes("AM") || time.includes("PM")) {
             const [tStr, period] = time.split(" ");
-            let [hours, minutes] = tStr
-              .split(":")
-              .map(Number);
+            let [hours, minutes] = tStr.split(":").map(Number);
 
             if (period === "PM" && hours !== 12) {
               hours += 12;
@@ -1663,25 +1608,6 @@ export function TradeHistory() {
       }
     });
   };
-  // Toggle sort order
-  const toggleSort = () => {
-    if (sortOrder === null) {
-      setSortOrder("desc");
-    } else if (sortOrder === "desc") {
-      setSortOrder("asc");
-    } else {
-      setSortOrder(null);
-    }
-  };
-
-  // Get sort icon
-  const getSortIcon = () => {
-    if (sortOrder === null)
-      return <ArrowUpDown className="size-3 ml-1" />;
-    if (sortOrder === "asc")
-      return <ArrowUp className="size-3 ml-1" />;
-    return <ArrowDown className="size-3 ml-1" />;
-  };
 
   const formatDate = (timestamp: string) => {
     const date = new Date(timestamp);
@@ -1700,7 +1626,6 @@ export function TradeHistory() {
     }).format(value);
   };
 
-  // Calculate time duration in minutes
   const calculateDuration = (
     entryTime?: string,
     exitTime?: string,
@@ -1727,9 +1652,7 @@ export function TradeHistory() {
       const entry24 = convertTo24Hour(entryTime);
       const exit24 = convertTo24Hour(exitTime);
 
-      const [entryHour, entryMin] = entry24
-        .split(":")
-        .map(Number);
+      const [entryHour, entryMin] = entry24.split(":").map(Number);
       const [exitHour, exitMin] = exit24.split(":").map(Number);
 
       const entryMinutes = entryHour * 60 + entryMin;
@@ -1742,7 +1665,6 @@ export function TradeHistory() {
     }
   };
 
-  // Format duration for display
   const formatDuration = (minutes: number | null): string => {
     if (minutes === null) return "—";
     if (minutes < 60) return `${minutes}m`;
@@ -1751,10 +1673,7 @@ export function TradeHistory() {
     return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
   };
 
-  // Calculate actual premium captured
-  const calculatePremiumCaptured = (
-    trade: Trade,
-  ): number | null => {
+  const calculatePremiumCaptured = (trade: Trade): number | null => {
     if (!trade.exitPremium) return null;
 
     return trade.action === "buy"
@@ -1762,7 +1681,6 @@ export function TradeHistory() {
       : trade.entryPremium - trade.exitPremium;
   };
 
-  // Calculate moneyness
   const calculateMoneyness = (trade: Trade): string => {
     if (!trade.symbolPrice) return "N/A";
 
@@ -1796,17 +1714,6 @@ export function TradeHistory() {
     }
   };
 
-  const getMoneynessColor = (moneyness: string) => {
-    if (moneyness.includes("ITM"))
-      return "text-emerald-600 bg-emerald-50 border-emerald-200";
-    if (moneyness === "ATM")
-      return "text-amber-600 bg-amber-50 border-amber-200";
-    if (moneyness.includes("OTM"))
-      return "text-red-600 bg-red-50 border-red-200";
-    return "text-neutral-600 bg-neutral-50 border-neutral-200";
-  };
-
-  // Create a mapping from trade ID to trade number (chronological order)
   const tradeNumberMap = new Map<string, number>();
   const sortedByDate = [...trades].sort((a, b) => {
     const getDateTime = (trade: Trade) => {
@@ -1840,13 +1747,11 @@ export function TradeHistory() {
     tradeNumberMap.set(trade.id, index + 1);
   });
 
-  // Helper function to get phase details
   const getPhaseDetails = (phaseId: string | undefined) => {
     if (!phaseId || !phases) return null;
     return phases.find((p) => p.id === phaseId);
   };
 
-  // Helper to extract display/sortable values for any column
   const getColVal = (trade: Trade, key: ColKey): string | number | null => {
     switch (key) {
       case "no":
@@ -1888,7 +1793,6 @@ export function TradeHistory() {
     }
   };
 
-  // Unique values per column for Excel checkbox lists
   const columnUniqueValues = useMemo(() => {
     const keys: ColKey[] = [
       "date",
@@ -1911,7 +1815,6 @@ export function TradeHistory() {
     return map;
   }, [filteredTrades, colValueFilters, phases]);
 
-  // Set of YYYY-MM-DD dates that contain at least one trade (for calendar dot indicators)
   const tradeDatesSet = useMemo(() => {
     const s = new Set<string>();
     filteredTrades.forEach((t) => {
@@ -1921,7 +1824,6 @@ export function TradeHistory() {
     return s;
   }, [filteredTrades]);
 
-  // Apply Excel column filters + Date calendar filter on top of top-bar filteredTrades
   const excelFilteredTrades = useMemo(() => {
     return filteredTrades.filter((t) => {
       if (colDateRange.start) {
@@ -1966,10 +1868,8 @@ export function TradeHistory() {
   ).length;
   const openTrades = excelFilteredTrades.length - closedTrades;
 
-  // Calculate total pages
   const totalPages = Math.ceil(excelFilteredTrades.length / TRADES_PER_PAGE);
 
-  // Reset to page 1 if current page is out of bounds
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
       setCurrentPage(totalPages);
@@ -1978,7 +1878,6 @@ export function TradeHistory() {
     }
   }, [excelFilteredTrades.length, currentPage, totalPages]);
 
-  // Multi-level sort function (Level 1 -> Level 2 -> Level 3...)
   const applyMultiSort = (list: Trade[]) => {
     if (sortRules.length === 0) return sortTradesByDateTime(list);
 
@@ -2054,9 +1953,7 @@ export function TradeHistory() {
   };
 
   const expandAll = () => {
-    const allExpanded = Object.fromEntries(
-      symbols.map((s) => [s, true]),
-    );
+    const allExpanded = Object.fromEntries(symbols.map((s) => [s, true]));
     setExpandedSymbols(allExpanded);
   };
 
@@ -2065,159 +1962,291 @@ export function TradeHistory() {
     setSelectedTradeId(null);
   };
 
-  // Export to CSV - ONLY RAW INPUT FIELDS (No calculated values)
+  // Custom CSV Export State & Definitions
+  const CSV_EXPORT_GROUPS = [
+    {
+      group: "Core & Execution",
+      cols: [
+        { key: "tradeNumber", label: "Trade #" },
+        { key: "entryDate", label: "Entry Date" },
+        { key: "entryTime", label: "Entry Time" },
+        { key: "exitDate", label: "Exit Date" },
+        { key: "exitTime", label: "Exit Time" },
+        { key: "symbol", label: "Symbol" },
+        { key: "optionType", label: "Option Type" },
+        { key: "strikePrice", label: "Strike Price" },
+        { key: "expiryDate", label: "Expiry Date" },
+        { key: "symbolPrice", label: "Spot Price" },
+        { key: "action", label: "Action" },
+        { key: "quantity", label: "Quantity" },
+        { key: "lotSize", label: "Lot Size" },
+        { key: "lotUnitSize", label: "Lot Unit Size" },
+        { key: "entryPremium", label: "Entry Premium" },
+        { key: "entryOrderType", label: "Entry Order Type" },
+        { key: "exitPremium", label: "Exit Premium" },
+        { key: "exitOrderType", label: "Exit Order Type" },
+        { key: "exitReason", label: "Exit Reason" },
+        { key: "earlyExit", label: "Early Exit" },
+        { key: "totalInvested", label: "Total Invested" },
+      ],
+    },
+    {
+      group: "Plan & Risk Management",
+      cols: [
+        { key: "setup", label: "Setup" },
+        { key: "tradeBasedOn", label: "Trade Based On" },
+        { key: "isPlanned", label: "Is Planned" },
+        { key: "planEntryPrice", label: "Plan Entry" },
+        { key: "planExitPrice", label: "Plan Target" },
+        { key: "planStopLoss", label: "Plan Stop Loss" },
+        { key: "planLotSize", label: "Plan Lot Size" },
+        { key: "planQuantity", label: "Plan Quantity" },
+        { key: "planAction", label: "Plan Action" },
+        { key: "planLotUnitSize", label: "Plan Lot Unit" },
+        { key: "slModified", label: "SL Modified" },
+        { key: "modifiedSL", label: "Modified SL" },
+        { key: "slModificationReason", label: "SL Mod Reason" },
+        { key: "isTrailingSL", label: "Trailing SL" },
+        { key: "phase", label: "Phase ID" },
+        { key: "allowedLotSize", label: "Allowed Lot Size" },
+      ],
+    },
+    {
+      group: "Psychology & Notes",
+      cols: [
+        { key: "entryEmotions", label: "Entry Emotion" },
+        { key: "entryEmotionNotes", label: "Entry Emotion Notes" },
+        { key: "inTradeEmotions", label: "In-Trade Emotion" },
+        { key: "inTradeEmotionNotes", label: "In-Trade Emotion Notes" },
+        { key: "exitEmotions", label: "Exit Emotion" },
+        { key: "exitEmotionNotes", label: "Exit Emotion Notes" },
+        { key: "postExitEmotions", label: "Post-Exit Emotion" },
+        { key: "postExitEmotionNotes", label: "Post-Exit Emotion Notes" },
+        { key: "notes", label: "Notes" },
+      ],
+    },
+    {
+      group: "Charts (Base64 URLs)",
+      cols: [
+        { key: "symbolChart", label: "Symbol Chart" },
+        { key: "giftNiftyChart", label: "Gift Nifty Chart" },
+        { key: "callChart", label: "Call Chart" },
+        { key: "putChart", label: "Put Chart" },
+      ],
+    },
+    {
+      group: "System / IDs",
+      cols: [
+        { key: "tradeId", label: "Trade ID" },
+        { key: "timestamp", label: "Timestamp (ISO)" },
+        { key: "assetClass", label: "Asset Class" },
+        { key: "instrument", label: "Instrument" },
+      ],
+    },
+  ] as const;
+
+  const ALL_CSV_KEYS = CSV_EXPORT_GROUPS.flatMap((g) => g.cols.map((c) => c.key));
+  const CHART_CSV_KEYS = ["symbolChart", "giftNiftyChart", "callChart", "putChart"];
+  const DEFAULT_CSV_KEYS = ALL_CSV_KEYS.filter((k) => !CHART_CSV_KEYS.includes(k));
+
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportRowMode, setExportRowMode] = useState<"range" | "filtered" | "all">("range");
+  const [exportDateFrom, setExportDateFrom] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  });
+  const [exportDateTo, setExportDateTo] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  });
+  const [selectedExportCols, setSelectedExportCols] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("rm_csv_export_cols");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return DEFAULT_CSV_KEYS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("rm_csv_export_cols", JSON.stringify(selectedExportCols));
+    } catch {}
+  }, [selectedExportCols]);
+
+  const rowsToExport = useMemo(() => {
+    if (exportRowMode === "all") return trades;
+    if (exportRowMode === "filtered") return excelFilteredTrades;
+    return trades.filter((t) => {
+      const ymd = toLocalDateKey(t.timestamp || t.day);
+      if (!ymd) return false;
+      if (exportDateFrom && ymd < exportDateFrom) return false;
+      if (exportDateTo && ymd > exportDateTo) return false;
+      return true;
+    });
+  }, [trades, excelFilteredTrades, exportRowMode, exportDateFrom, exportDateTo]);
+
+  const getRawCsvFieldValue = (trade: Trade, key: string): string | number => {
+    switch (key) {
+      case "tradeId":
+        return trade.id;
+      case "timestamp":
+        return trade.timestamp;
+      case "tradeNumber":
+        return tradeNumberMap.get(trade.id) || "";
+      case "entryDate":
+        return toLocalDateKey(trade.timestamp || trade.day) || trade.timestamp?.split("T")[0] || "";
+      case "entryTime":
+        return trade.entryTime || "";
+      case "exitDate":
+        return trade.exitDate || "";
+      case "exitTime":
+        return trade.exitTime || "";
+      case "assetClass":
+        return trade.assetClass || "";
+      case "symbol":
+        return trade.symbol;
+      case "instrument":
+        return trade.instrument || "";
+      case "optionType":
+        return trade.optionType || "";
+      case "strikePrice":
+        return trade.strikePrice;
+      case "expiryDate":
+        return trade.expiryDate;
+      case "symbolPrice":
+        return trade.symbolPrice ?? "";
+      case "tradeBasedOn":
+        return trade.tradeBasedOn || "";
+      case "action":
+        return trade.action;
+      case "quantity":
+        return trade.quantity;
+      case "lotSize":
+        return trade.lotSize ?? "";
+      case "lotUnitSize":
+        return trade.lotUnitSize ?? "";
+      case "entryPremium":
+        return trade.entryPremium;
+      case "entryOrderType":
+        return trade.entryOrderType || "";
+      case "exitPremium":
+        return trade.exitPremium ?? "";
+      case "exitOrderType":
+        return trade.exitOrderType || "";
+      case "exitReason":
+        return trade.exitReason || "";
+      case "earlyExit":
+        return trade.earlyExit ? "Yes" : "No";
+      case "isPlanned":
+        return trade.isPlanned ? "Yes" : "No";
+      case "planEntryPrice":
+        return trade.planEntryPrice ?? "";
+      case "planExitPrice":
+        return trade.planExitPrice ?? "";
+      case "planStopLoss":
+        return trade.planStopLoss ?? "";
+      case "planLotSize":
+        return trade.planLotSize ?? "";
+      case "planQuantity":
+        return trade.planQuantity ?? "";
+      case "planAction":
+        return trade.planAction || "";
+      case "planLotUnitSize":
+        return trade.planLotUnitSize ?? "";
+      case "slModified":
+        return trade.slModified ? "Yes" : "No";
+      case "modifiedSL":
+        return trade.modifiedSL || "";
+      case "slModificationReason":
+        return trade.slModificationReason || trade.modifiedSLReason || "";
+      case "isTrailingSL":
+        return trade.isTrailingSL ? "Yes" : "No";
+      case "entryEmotions":
+        return trade.entryEmotions || "";
+      case "entryEmotionNotes":
+        return trade.entryEmotionNotes || "";
+      case "inTradeEmotions":
+        return trade.inTradeEmotions || "";
+      case "inTradeEmotionNotes":
+        return trade.inTradeEmotionNotes || "";
+      case "exitEmotions":
+        return trade.exitEmotions || "";
+      case "exitEmotionNotes":
+        return trade.exitEmotionNotes || "";
+      case "postExitEmotions":
+        return trade.postExitEmotions || "";
+      case "postExitEmotionNotes":
+        return trade.postExitEmotionNotes || "";
+      case "phase":
+        return trade.phase || "";
+      case "allowedLotSize":
+        return trade.allowedLotSize ?? "";
+      case "setup":
+        return trade.setup || "";
+      case "symbolChart":
+        return trade.symbolChart || "";
+      case "giftNiftyChart":
+        return trade.giftNiftyChart || "";
+      case "callChart":
+        return trade.callChart || "";
+      case "putChart":
+        return trade.putChart || "";
+      case "totalInvested":
+        return trade.totalInvested ?? "";
+      case "notes":
+        return trade.notes || "";
+      default:
+        return "";
+    }
+  };
+
   const exportToCSV = () => {
-    const headers = [
-      "tradeId",
-      "timestamp",
-      "tradeNumber",
-      "entryDate",
-      "entryTime",
-      "exitDate",
-      "exitTime",
-      "assetClass",
-      "symbol",
-      "instrument",
-      "optionType",
-      "strikePrice",
-      "expiryDate",
-      "symbolPrice",
-      "tradeBasedOn",
-      "action",
-      "quantity",
-      "lotSize",
-      "lotUnitSize",
-      "entryPremium",
-      "entryOrderType",
-      "exitPremium",
-      "exitOrderType",
-      "exitReason",
-      "earlyExit",
-      "isPlanned",
-      "planEntryPrice",
-      "planExitPrice",
-      "planStopLoss",
-      "planLotSize",
-      "planQuantity",
-      "planAction",
-      "planLotUnitSize",
-      "slModified",
-      "modifiedSL",
-      "slModificationReason",
-      "isTrailingSL",
-      "entryEmotions",
-      "entryEmotionNotes",
-      "inTradeEmotions",
-      "inTradeEmotionNotes",
-      "exitEmotions",
-      "exitEmotionNotes",
-      "postExitEmotions",
-      "postExitEmotionNotes",
-      "phase",
-      "allowedLotSize",
-      "setup",
-      "symbolChart",
-      "giftNiftyChart",
-      "callChart",
-      "putChart",
-      "totalInvested",
-      "notes",
-    ];
+    const activeHeaders = ALL_CSV_KEYS.filter((k) => selectedExportCols.includes(k));
+    if (activeHeaders.length === 0) {
+      alert("Please select at least one column to export.");
+      return;
+    }
+    if (rowsToExport.length === 0) {
+      alert("No trades match the selected export range.");
+      return;
+    }
 
-    const rows = trades.map((trade) => {
-      return [
-        trade.id,
-        trade.timestamp,
-        tradeNumberMap.get(trade.id) || "",
-        trade.timestamp?.split("T")[0] || "",
-        trade.entryTime || "",
-        trade.exitDate || "",
-        trade.exitTime || "",
-        trade.assetClass || "",
-        trade.symbol,
-        trade.instrument || "",
-        trade.optionType || "",
-        trade.strikePrice,
-        trade.expiryDate,
-        trade.symbolPrice || "",
-        trade.tradeBasedOn || "",
-        trade.action,
-        trade.quantity,
-        trade.lotSize || "",
-        trade.lotUnitSize || "",
-        trade.entryPremium,
-        trade.entryOrderType || "",
-        trade.exitPremium || "",
-        trade.exitOrderType || "",
-        trade.exitReason || "",
-        trade.earlyExit ? "Yes" : "No",
-        trade.isPlanned ? "Yes" : "No",
-        trade.planEntryPrice || "",
-        trade.planExitPrice || "",
-        trade.planStopLoss || "",
-        trade.planLotSize || "",
-        trade.planQuantity || "",
-        trade.planAction || "",
-        trade.planLotUnitSize || "",
-        trade.slModified ? "Yes" : "No",
-        trade.modifiedSL || "",
-        trade.slModificationReason ||
-          trade.modifiedSLReason ||
-          "",
-        trade.isTrailingSL ? "Yes" : "No",
-        trade.entryEmotions || "",
-        trade.entryEmotionNotes || "",
-        trade.inTradeEmotions || "",
-        trade.inTradeEmotionNotes || "",
-        trade.exitEmotions || "",
-        trade.exitEmotionNotes || "",
-        trade.postExitEmotions || "",
-        trade.postExitEmotionNotes || "",
-        trade.phase || "",
-        trade.allowedLotSize || "",
-        trade.setup || "",
-        trade.symbolChart || "",
-        trade.giftNiftyChart || "",
-        trade.callChart || "",
-        trade.putChart || "",
-        trade.totalInvested || "",
-        trade.notes || "",
-      ].map((val) => {
-        const strVal = String(val);
-        if (
-          strVal.includes(",") ||
-          strVal.includes('"') ||
-          strVal.includes("\n")
-        ) {
-          return `"${strVal.replace(/"/g, '""')}"`;
-        }
-        return strVal;
-      });
-    });
+    const rows = rowsToExport.map((trade) =>
+      activeHeaders
+        .map((key) => {
+          const strVal = String(getRawCsvFieldValue(trade, key));
+          if (strVal.includes(",") || strVal.includes('"') || strVal.includes("\n")) {
+            return `"${strVal.replace(/"/g, '""')}"`;
+          }
+          return strVal;
+        })
+        .join(","),
+    );
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.join(",")),
-    ].join("\n");
-
-    const blob = new Blob([csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
+    const csvContent = [activeHeaders.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
+    const suffix =
+      exportRowMode === "range" && exportDateFrom && exportDateTo
+        ? `${exportDateFrom}-to-${exportDateTo}`
+        : exportRowMode === "filtered"
+          ? "filtered"
+          : new Date().toISOString().split("T")[0];
     link.setAttribute("href", url);
-    link.setAttribute(
-      "download",
-      `trade-history-${new Date().toISOString().split("T")[0]}.csv`,
-    );
+    link.setAttribute("download", `trade-history-${suffix}.csv`);
     link.style.visibility = "hidden";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setShowExportModal(false);
   };
 
-  // Import from CSV
-  const handleImportCSV = () => {
+    const handleImportCSV = () => {
     fileInputRef.current?.click();
   };
 
@@ -2576,7 +2605,6 @@ export function TradeHistory() {
     }
   };
 
-  // Confirm trade import after validation
   const confirmTradeImport = async () => {
     if (pendingTrades.length === 0 || isImporting) return;
 
@@ -2599,7 +2627,7 @@ export function TradeHistory() {
       setIsImporting(false);
     }
   };
-  // TradeRow Component - Streamlined Summary Row (Asset Class & Instrument hidden)
+
   const TradeRow = ({ trade }: { trade: Trade }) => {
     const moneyness = calculateMoneyness(trade);
     const duration = calculateDuration(
@@ -2772,7 +2800,6 @@ export function TradeHistory() {
                 : "Loss"}
           </Badge>
 
-          {/* Action buttons */}
           <div className="flex items-center gap-1.5">
             <Button
               variant="ghost"
@@ -2872,7 +2899,6 @@ export function TradeHistory() {
           )}
         </button>
 
-        {/* Excel Filter Dropdown Trigger */}
         <button
           type="button"
           onClick={(e) => {
@@ -2895,7 +2921,6 @@ export function TradeHistory() {
             }
             setOpenMenuCol(colKey);
           }}
-
           className={`p-0.5 rounded transition-colors cursor-pointer ${
             isFiltered
               ? "text-blue-500 bg-blue-500/15"
@@ -2908,8 +2933,6 @@ export function TradeHistory() {
           <Filter className="size-3" />
         </button>
 
-
-        {/* Excel Popover Menu (Portaled so table overflow-auto never clips it) */}
         {isOpen &&
           menuCoords &&
           createPortal(
@@ -2925,7 +2948,6 @@ export function TradeHistory() {
                   : "bg-white border-neutral-200 text-neutral-800"
               }`}
             >
-            {/* Sort Section */}
             <div className={`pb-2 border-b space-y-1 ${isDark ? "border-zinc-800" : "border-neutral-100"}`}>
               <button
                 type="button"
@@ -2967,7 +2989,6 @@ export function TradeHistory() {
               )}
             </div>
 
-            {/* Numeric Range Filter (Between / > / <) */}
             {isNumeric ? (
               <div className="space-y-2">
                 <div className="font-medium opacity-75">Number Filter</div>
@@ -3054,7 +3075,6 @@ export function TradeHistory() {
                 )}
               </div>
             ) : isDateCol ? (
-              /* Interactive Single Date / Date Range Calendar */
               (() => {
                 const { year, month } = calViewMonth;
                 const firstWeekday = new Date(year, month, 1).getDay();
@@ -3106,7 +3126,6 @@ export function TradeHistory() {
 
                 return (
                   <div className="space-y-2">
-                    {/* Mode Toggle: Single Date vs Date Range */}
                     <div
                       className={`grid grid-cols-2 p-0.5 rounded-lg border ${
                         isDark
@@ -3142,7 +3161,6 @@ export function TradeHistory() {
                       ))}
                     </div>
 
-                    {/* Selection Status Banner */}
                     <div
                       className={`px-2 py-1 rounded-md text-[11px] flex items-center justify-between ${
                         isDark ? "bg-zinc-950 text-zinc-300" : "bg-neutral-50 text-neutral-600"
@@ -3169,7 +3187,6 @@ export function TradeHistory() {
                       )}
                     </div>
 
-                    {/* Month Navigation */}
                     <div className="flex items-center justify-between px-1">
                       <button
                         type="button"
@@ -3200,7 +3217,6 @@ export function TradeHistory() {
                       </button>
                     </div>
 
-                    {/* Weekday Headers */}
                     <div className="grid grid-cols-7 text-center text-[10px] font-medium opacity-60">
                       {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((wd) => (
                         <div key={wd} className="py-0.5">
@@ -3209,7 +3225,6 @@ export function TradeHistory() {
                       ))}
                     </div>
 
-                    {/* Days Grid */}
                     <div className="grid grid-cols-7 gap-y-0.5 text-center">
                       {cells.map((ymd, idx) => {
                         if (!ymd) return <div key={`empty-${idx}`} />;
@@ -3262,7 +3277,6 @@ export function TradeHistory() {
                       })}
                     </div>
 
-                    {/* Clear Filter Footer */}
                     {isFiltered && (
                       <div
                         className={`pt-1.5 border-t flex justify-between items-center ${
@@ -3287,7 +3301,6 @@ export function TradeHistory() {
                 );
               })()
             ) : (
-              /* Category Checkbox Filter */
               <div className="space-y-1.5">
                 <input
                   type="text"
@@ -3343,8 +3356,6 @@ export function TradeHistory() {
       </div>
     );
   };
-
-  // Resolve active trade & neighbors for TradeReviewModal
   const modalTradeIndex = selectedTradeId
     ? orderedFilteredTrades.findIndex((t) => t.id === selectedTradeId)
     : -1;
@@ -3368,7 +3379,6 @@ export function TradeHistory() {
           : "bg-zinc-50 text-neutral-900"
       }`}
     >
-      {/* Header */}
       <div className={`max-w-[1500px] mx-auto px-4 pt-4 pb-3 ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-3">
@@ -3402,7 +3412,6 @@ export function TradeHistory() {
           </Link>
         </div>
 
-        {/* Compact Summary Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-3">
           <div
             className={`rounded-xl px-4 py-2.5 border flex items-center justify-between ${
@@ -3465,12 +3474,11 @@ export function TradeHistory() {
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="outline"
             size="sm"
-            onClick={exportToCSV}
+            onClick={() => setShowExportModal(true)}
           >
             <Download className="size-4 mr-2" />
             Export CSV
@@ -3508,7 +3516,6 @@ export function TradeHistory() {
           </Button>
         </div>
 
-        {/* Filter & Navigation Bar */}
         <div
           className={`mt-2.5 p-2.5 rounded-xl border flex flex-wrap items-center gap-2.5 ${
             isDark
@@ -3516,7 +3523,6 @@ export function TradeHistory() {
               : "bg-white border-neutral-200"
           }`}
         >
-          {/* Search Input */}
           <div className="relative flex-1 min-w-[200px]">
             <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
             <input
@@ -3535,7 +3541,6 @@ export function TradeHistory() {
             />
           </div>
 
-          {/* Date Quick Presets */}
           <div
             className={`flex items-center rounded-lg p-1 border ${
               isDark
@@ -3565,7 +3570,6 @@ export function TradeHistory() {
             ))}
           </div>
 
-          {/* Setup Dropdown */}
           <select
             value={setupFilter}
             onChange={(e) => {
@@ -3587,7 +3591,6 @@ export function TradeHistory() {
             ))}
           </select>
 
-          {/* Status Dropdown */}
           <select
             value={statusFilter}
             onChange={(e) => {
@@ -3606,7 +3609,6 @@ export function TradeHistory() {
             <option value="open">Open Trades</option>
           </select>
 
-          {/* Option Type Dropdown */}
           <select
             value={optionTypeFilter}
             onChange={(e) => {
@@ -3624,7 +3626,6 @@ export function TradeHistory() {
             <option value="put">PUT (PE)</option>
           </select>
 
-          {/* Phase Dropdown */}
           {phases && phases.length > 0 && (
             <select
               value={phaseFilter}
@@ -3647,7 +3648,6 @@ export function TradeHistory() {
             </select>
           )}
 
-          {/* Reset Button */}
           {(hasActiveFilters || hasExcelFilters) && (
             <Button
               variant="ghost"
@@ -3662,7 +3662,6 @@ export function TradeHistory() {
         </div>
       </div>
 
-      {/* Trades List */}
       {excelFilteredTrades.length === 0 ? (
         <div className={`text-center py-12 rounded-lg border ${isDark ? "bg-zinc-900 border-zinc-800" : "bg-neutral-50 border-neutral-200"}`}>
           <p className={`text-sm ${isDark ? "text-zinc-400" : "text-neutral-600"}`}>
@@ -3691,7 +3690,6 @@ export function TradeHistory() {
                     : "bg-white border-neutral-200"
                 }`}
               >
-                {/* Symbol Header */}
                 <div
                   className={`border-b px-6 py-4 ${
                     isDark
@@ -3746,7 +3744,6 @@ export function TradeHistory() {
                   </div>
                 </div>
 
-                {/* Table with both horizontal and vertical scroll */}
                 {expandedSymbols[symbol] && (
                   <div
                     className={`max-h-[600px] overflow-auto scrollbar-thin ${
@@ -3757,7 +3754,6 @@ export function TradeHistory() {
                     style={{ scrollbarWidth: "thin" }}
                   >
                     <div className="min-w-[1440px]">
-                      {/* Column headers (Asset Class & Instrument hidden) */}
                       <div
                         className={`sticky top-0 z-20 grid grid-cols-[50px_100px_80px_80px_140px_85px_105px_80px_70px_60px_80px_80px_65px_95px_115px_75px_100px] gap-2 py-3 px-4 border-b ${
                           isDark
@@ -3790,7 +3786,6 @@ export function TradeHistory() {
                         </div>
                       </div>
 
-                      {/* Trade rows */}
                       {sortedTrades.map((trade) => (
                         <TradeRow
                           key={trade.id}
@@ -3806,7 +3801,6 @@ export function TradeHistory() {
         </div>
       )}
 
-      {/* Pagination Controls */}
       {excelFilteredTrades.length > TRADES_PER_PAGE && (
         <div
           className={`mt-6 flex items-center justify-between rounded-2xl p-4 border ${
@@ -3907,7 +3901,6 @@ export function TradeHistory() {
         </div>
       )}
 
-      {/* Trade Review & Psychology Modal (Top-level component so lightbox zoom never resets scroll) */}
       {modalTrade && (
         <TradeReviewModal
           trade={modalTrade}
@@ -3937,10 +3930,8 @@ export function TradeHistory() {
         />
       )}
 
-      {/* Lightbox */}
       {lightbox && (
         <div className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center" onClick={() => setLightbox(null)}>
-          {/* Toolbar */}
           <div className="absolute top-4 left-0 right-0 flex items-center justify-between px-6 z-10" onClick={e => e.stopPropagation()}>
             <span className="text-white/70 text-sm">{lightbox.images[lightbox.index].label}</span>
             <div className="flex items-center gap-2">
@@ -3952,7 +3943,6 @@ export function TradeHistory() {
             </div>
           </div>
 
-          {/* Image area */}
           <div
             className="overflow-hidden flex items-center justify-center"
             style={{ cursor: lbZoom > 1 ? "grab" : "zoom-in", width: "100vw", height: "100vh" }}
@@ -3972,7 +3962,6 @@ export function TradeHistory() {
             />
           </div>
 
-          {/* Prev / Next */}
           {lightbox.images.length > 1 && (
             <>
               <button
@@ -3990,7 +3979,6 @@ export function TradeHistory() {
             </>
           )}
 
-          {/* Bottom label */}
           <div className="absolute bottom-6 left-0 right-0 flex flex-col items-center gap-1 pointer-events-none">
             <span className="text-white font-medium text-sm tracking-wide uppercase">
               {lightbox.images[lightbox.index].label}
@@ -4010,7 +3998,246 @@ export function TradeHistory() {
         </div>
       )}
 
-      {/* Trade CSV Validation Dialog */}
+      {showExportModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowExportModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-2xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden ${
+              isDark
+                ? "bg-[#0F0F10] border-zinc-800 text-zinc-100"
+                : "bg-white border-neutral-200 text-neutral-900"
+            }`}
+          >
+            <div
+              className={`px-5 py-3.5 border-b flex items-center justify-between ${
+                isDark ? "bg-zinc-950 border-zinc-800" : "bg-neutral-50 border-neutral-200"
+              }`}
+            >
+              <div>
+                <h2 className="text-sm font-bold">Custom CSV Export</h2>
+                <p className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                  Choose which dates/rows and columns to include in your export
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className={`p-1 rounded-lg ${
+                  isDark ? "hover:bg-zinc-800 text-zinc-400" : "hover:bg-neutral-200 text-neutral-500"
+                }`}
+              >
+                <XIcon className="size-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-5">
+              <div
+                className={`rounded-xl border p-3.5 space-y-3 ${
+                  isDark ? "bg-zinc-900/80 border-zinc-800" : "bg-neutral-50 border-neutral-200"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider opacity-80">
+                    1. Select Rows to Export
+                  </span>
+                  <span className="text-xs font-mono font-semibold text-indigo-500">
+                    {rowsToExport.length} {rowsToExport.length === 1 ? "trade" : "trades"} matched
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: "range", label: "Date Range" },
+                    { id: "filtered", label: `Current Table View (${excelFilteredTrades.length})` },
+                    { id: "all", label: `All Trades (${trades.length})` },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setExportRowMode(opt.id as "range" | "filtered" | "all")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        exportRowMode === opt.id
+                          ? "bg-indigo-600 border-indigo-600 text-white"
+                          : isDark
+                            ? "bg-zinc-950 border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+                            : "bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {exportRowMode === "range" && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                        From
+                      </span>
+                      <input
+                        type="date"
+                        value={exportDateFrom}
+                        onChange={(e) => setExportDateFrom(e.target.value)}
+                        className={`h-8 rounded-lg border px-2.5 text-xs ${
+                          isDark
+                            ? "bg-zinc-950 border-zinc-700 text-zinc-100 [color-scheme:dark]"
+                            : "bg-white border-neutral-200 text-neutral-900"
+                        }`}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                        To
+                      </span>
+                      <input
+                        type="date"
+                        value={exportDateTo}
+                        onChange={(e) => setExportDateTo(e.target.value)}
+                        className={`h-8 rounded-lg border px-2.5 text-xs ${
+                          isDark
+                            ? "bg-zinc-950 border-zinc-700 text-zinc-100 [color-scheme:dark]"
+                            : "bg-white border-neutral-200 text-neutral-900"
+                        }`}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider opacity-80">
+                    2. Select Columns ({selectedExportCols.length}/{ALL_CSV_KEYS.length})
+                  </span>
+                  <div className="flex items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExportCols(DEFAULT_CSV_KEYS)}
+                      className="text-indigo-500 hover:underline font-medium"
+                    >
+                      No Charts (Recommended)
+                    </button>
+                    <span className="opacity-30">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExportCols(ALL_CSV_KEYS)}
+                      className="text-indigo-500 hover:underline font-medium"
+                    >
+                      Select All
+                    </button>
+                    <span className="opacity-30">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExportCols([])}
+                      className="text-red-500 hover:underline font-medium"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {CSV_EXPORT_GROUPS.map((grp) => {
+                    const grpKeys = grp.cols.map((c) => c.key);
+                    const allChecked = grpKeys.every((k) => selectedExportCols.includes(k));
+                    return (
+                      <div
+                        key={grp.group}
+                        className={`rounded-xl border p-3 ${
+                          isDark ? "bg-zinc-900/50 border-zinc-800" : "bg-neutral-50/70 border-neutral-200"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-semibold">{grp.group}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (allChecked) {
+                                setSelectedExportCols((prev) =>
+                                  prev.filter((k) => !grpKeys.includes(k as any)),
+                                );
+                              } else {
+                                setSelectedExportCols((prev) =>
+                                  Array.from(new Set([...prev, ...grpKeys])),
+                                );
+                              }
+                            }}
+                            className="text-[11px] text-indigo-500 hover:underline"
+                          >
+                            {allChecked ? "Uncheck group" : "Check group"}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                          {grp.cols.map((col) => {
+                            const checked = selectedExportCols.includes(col.key);
+                            return (
+                              <label
+                                key={col.key}
+                                className={`flex items-center gap-2 text-xs px-2 py-1 rounded-md cursor-pointer ${
+                                  isDark ? "hover:bg-zinc-800/70" : "hover:bg-neutral-100"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedExportCols((prev) =>
+                                      checked
+                                        ? prev.filter((k) => k !== col.key)
+                                        : [...prev, col.key],
+                                    )
+                                  }
+                                  className="rounded accent-indigo-600"
+                                />
+                                <span className="truncate">{col.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`px-5 py-3 border-t flex items-center justify-between ${
+                isDark ? "bg-zinc-950 border-zinc-800" : "bg-neutral-50 border-neutral-200"
+              }`}
+            >
+              <span className={`text-xs ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+                Column selection is saved automatically
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowExportModal(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={exportToCSV}
+                  disabled={rowsToExport.length === 0 || selectedExportCols.length === 0}
+                  className="bg-indigo-600 text-white hover:bg-indigo-500"
+                >
+                  <Download className="size-3.5 mr-1.5" />
+                  Export {rowsToExport.length} Trades
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {tradeValidationResult && (
         <CSVValidationDialog
           isOpen={showTradeValidation}
