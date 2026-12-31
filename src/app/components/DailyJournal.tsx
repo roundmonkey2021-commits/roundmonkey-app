@@ -1,19 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useTheme } from "../hooks/useTheme";
 import { useAuth } from "../contexts/AuthContext";
 import { useJournalStore } from "../hooks/useJournalStore";
-import { useState } from "react";
 import {
   format,
   startOfMonth,
   endOfMonth,
   eachDayOfInterval,
+  eachMonthOfInterval,
   isSameDay,
   addMonths,
   subMonths,
 } from "date-fns";
+
+function formatTime12h(time: string): string {
+  if (!time) return "";
+  const [h, m] = time.split(":").map(Number);
+  const period = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 || 12;
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${period}`;
+}
 
 export function DailyJournal() {
   const navigate = useNavigate();
@@ -22,6 +30,13 @@ export function DailyJournal() {
 
   const { user, loading, isReady } = useAuth();
   const [currentMonth, setCurrentMonth] = useState(new Date());
+
+  // Export date range state (defaults to current month start -> today)
+  const [exportFrom, setExportFrom] = useState(() =>
+    format(startOfMonth(new Date()), "yyyy-MM-dd"),
+  );
+  const [exportTo, setExportTo] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [isExporting, setIsExporting] = useState(false);
 
   const days = useJournalStore((s) => s.days);
   const loadMonth = useJournalStore((s) => s.loadMonth);
@@ -33,6 +48,85 @@ export function DailyJournal() {
       loadMonth(currentMonth.getFullYear(), currentMonth.getMonth());
     }
   }, [loading, user, isReady, currentMonth, loadMonth]);
+
+  // Export handler: ensures all months in range are loaded, filters by date, and downloads .md
+  const handleExportRange = async () => {
+    if (!exportFrom || !exportTo) return;
+    if (exportFrom > exportTo) {
+      alert("'From' date must be on or before 'To' date.");
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      const start = new Date(exportFrom + "T00:00:00");
+      const end = new Date(exportTo + "T00:00:00");
+
+      // Load every month spanned by [start, end] into Zustand store
+      const monthsInRange = eachMonthOfInterval({ start, end });
+      for (const m of monthsInRange) {
+        await loadMonth(m.getFullYear(), m.getMonth());
+      }
+
+      // Read freshest days snapshot directly from store after loading
+      const latestDays = useJournalStore.getState().days;
+
+      const matchingDates = Object.keys(latestDays)
+        .filter(
+          (dateKey) =>
+            dateKey >= exportFrom &&
+            dateKey <= exportTo &&
+            (latestDays[dateKey]?.entries.length ?? 0) > 0,
+        )
+        .sort(); // chronological order
+
+      if (matchingDates.length === 0) {
+        alert(`No journal entries found between ${exportFrom} and ${exportTo}.`);
+        return;
+      }
+
+      const mdContent = matchingDates
+        .map((dateKey) => {
+          const prettyDate = format(
+            new Date(dateKey + "T00:00:00"),
+            "EEEE, d MMMM yyyy",
+          );
+          const entries = [...(latestDays[dateKey]?.entries ?? [])].sort((a, b) =>
+            (a.entryTime || "").localeCompare(b.entryTime || ""),
+          );
+
+          const renderedEntries = entries
+            .map((e) => {
+              const headerParts = [
+                e.entryTime ? formatTime12h(e.entryTime) : "",
+                e.title || "",
+              ].filter(Boolean);
+              const header =
+                headerParts.length > 0 ? `### ${headerParts.join(" — ")}\n` : "";
+              return `${header}${e.content}`;
+            })
+            .join("\n\n");
+
+          return `## ${prettyDate} (${dateKey})\n\n${renderedEntries}`;
+        })
+        .join("\n\n---\n\n");
+
+      const blob = new Blob([mdContent], {
+        type: "text/markdown;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `daily-journal-${exportFrom}-to-${exportTo}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Failed to export journal:", err);
+      alert("Failed to export journal entries.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -64,22 +158,76 @@ export function DailyJournal() {
     isDark ? "bg-zinc-950 border-zinc-800" : "bg-white border-neutral-200"
   }`;
 
+  const dateInputCls = `h-8 rounded-lg border px-2.5 text-xs font-medium ${
+    isDark
+      ? "bg-zinc-900 border-zinc-700 text-zinc-200 [color-scheme:dark]"
+      : "bg-white border-neutral-200 text-neutral-800"
+  }`;
+
   return (
     <div className={`min-h-screen ${isDark ? "bg-[#0A0A0A]" : "bg-neutral-50"}`}>
       <div className="mx-auto max-w-[1500px] px-4 py-8">
 
-        {/* Header */}
-        <div className="mb-8">
-          <h1
-            className={`text-3xl font-bold tracking-tight ${
-              isDark ? "text-zinc-100" : "text-neutral-900"
+        {/* Header + Date-Range Export Bar */}
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1
+              className={`text-3xl font-bold tracking-tight ${
+                isDark ? "text-zinc-100" : "text-neutral-900"
+              }`}
+            >
+              Daily Journal
+            </h1>
+            <p className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
+              Reflect on your trading day. Capture thoughts and observations.
+            </p>
+          </div>
+
+          {/* Date Selector + Export Button */}
+          <div
+            className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 ${
+              isDark
+                ? "bg-zinc-950 border-zinc-800"
+                : "bg-white border-neutral-200 shadow-sm"
             }`}
           >
-            Daily Journal
-          </h1>
-          <p className={`text-sm mt-1 ${isDark ? "text-zinc-400" : "text-neutral-500"}`}>
-            Reflect on your trading day. Capture thoughts and observations.
-          </p>
+            <span
+              className={`text-xs font-medium ${
+                isDark ? "text-zinc-400" : "text-neutral-500"
+              }`}
+            >
+              From
+            </span>
+            <input
+              type="date"
+              value={exportFrom}
+              onChange={(e) => setExportFrom(e.target.value)}
+              className={dateInputCls}
+            />
+
+            <span
+              className={`text-xs font-medium ${
+                isDark ? "text-zinc-400" : "text-neutral-500"
+              }`}
+            >
+              To
+            </span>
+            <input
+              type="date"
+              value={exportTo}
+              onChange={(e) => setExportTo(e.target.value)}
+              className={dateInputCls}
+            />
+
+            <button
+              onClick={handleExportRange}
+              disabled={isExporting || !exportFrom || !exportTo}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+            >
+              <Download className="size-3.5" />
+              {isExporting ? "Exporting…" : "Export (.md)"}
+            </button>
+          </div>
         </div>
 
         {/* Main grid */}
